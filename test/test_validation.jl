@@ -295,6 +295,17 @@ end
     add_topology!(port, second_region)
 
     valid_demand = ProjectedDemand{PSY.PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         available=true,
         name="valid_demand",
         power_systems_type="PowerLoad",
@@ -305,6 +316,17 @@ end
     @test get_technology(typeof(valid_demand), port, "valid_demand") === valid_demand
 
     duplicate_region_demand = ProjectedDemand{PSY.PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         available=true,
         name="duplicate_region_demand",
         power_systems_type="PowerLoad",
@@ -321,6 +343,17 @@ end
     )
 
     invalid_demand = ProjectedDemand{PSY.PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         available=true,
         name="invalid_demand",
         power_systems_type="PowerLoad",

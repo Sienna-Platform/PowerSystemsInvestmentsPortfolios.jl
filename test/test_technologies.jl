@@ -164,6 +164,7 @@
           LinearCurve(1.0)
 
     demand_req = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financial_data,
         name="demand_req",
         power_systems_type="PowerLoad",
         available=true,

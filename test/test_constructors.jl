@@ -92,6 +92,7 @@
         region=[zone_a],
     )
     demand_requirement = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financial_data,
         name="demand_requirement",
         power_systems_type="PowerLoad",
         available=true,

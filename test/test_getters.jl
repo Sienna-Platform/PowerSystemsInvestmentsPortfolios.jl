@@ -154,10 +154,21 @@ function peak_demand_portfolio(loads, existing_names)
         PSY.set_max_active_power!(load, max_power * u"MW")
         isnothing(time_series) || PSY.add_time_series!(sys, load, time_series)
     end
-    port = Portfolio(sys; financial_data=PortfolioFinancialData(2025, 0.07, 0.05, 0.03))
+    port = Portfolio(sys)
     zone = PSY.Area(; input_basis=u"CU", name="zone", base_power=100.0)
     add_topology!(port, zone)
     demand = ProjectedDemand{PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         name="demand",
         power_systems_type="PowerLoad",
         region=PSY.Topology[zone],
@@ -174,15 +185,16 @@ end
 @testset "get_peak_demand_mw of existing loads" begin
     stamps =
         collect(DateTime("2025-01-01T00:00:00"):Hour(1):DateTime("2025-01-01T02:00:00"))
-    profile(values) = SingleTimeSeries(
+    # Profiles in MW, labeled so PowerSystems can convert them
+    profile(values; stamps=stamps) = SingleTimeSeries(
         "max_active_power",
         TimeArray(stamps, values);
-        unit_system=IS.CU,
+        units="MW",
         quantity_kind="active_power",
     )
     offset_loads = [
-        ("load1", 100.0, profile([1.0, 0.5, 0.2])),
-        ("load2", 50.0, profile([0.2, 1.0, 0.4])),
+        ("load1", 100.0, profile([100.0, 50.0, 20.0])),
+        ("load2", 50.0, profile([10.0, 50.0, 20.0])),
     ]
 
     # Coincident peak (110 MW in the first hour), below the sum of the maxima (150 MW)
@@ -197,8 +209,7 @@ end
     @test (@test_logs (:warn, r"load3") get_peak_demand_mw(port, demand)) ≈ 140.0
 
     # Profiles must share their time stamps
-    shifted =
-        SingleTimeSeries("max_active_power", TimeArray(stamps .+ Hour(1), [1.0, 0.5, 0.2]))
+    shifted = profile([100.0, 50.0, 20.0]; stamps=stamps .+ Hour(1))
     port, demand = peak_demand_portfolio(
         [offset_loads[1], ("load2", 50.0, shifted)],
         ["load1", "load2"],
@@ -209,13 +220,32 @@ end
     port, demand = peak_demand_portfolio(offset_loads, ["load1", "missing_load"])
     @test_throws r"missing_load" get_peak_demand_mw(port, demand)
 
+    # Profiles without units labels cannot be read in MW
+    unlabeled = SingleTimeSeries("max_active_power", TimeArray(stamps, [1.0, 0.5, 0.2]))
+    port, demand = peak_demand_portfolio([("load1", 100.0, unlabeled)], ["load1"])
+    @test_throws r"no units labels" get_peak_demand_mw(port, demand)
+
     # Forecast windows that do not overlap are joined into one profile
     t0 = DateTime("2025-01-01T00:00:00")
-    forecast(windows) = Deterministic("max_active_power", windows, Hour(1))
+    forecast(windows) = Deterministic(
+        "max_active_power",
+        windows,
+        Hour(1);
+        units="MW",
+        quantity_kind="active_power",
+    )
     port, demand = peak_demand_portfolio(
         [
-            ("load1", 100.0, forecast(Dict(t0 => [1.0, 0.5], t0 + Hour(2) => [0.2, 0.3]))),
-            ("load2", 50.0, forecast(Dict(t0 => [0.2, 1.0], t0 + Hour(2) => [0.4, 1.0]))),
+            (
+                "load1",
+                100.0,
+                forecast(Dict(t0 => [100.0, 50.0], t0 + Hour(2) => [20.0, 30.0])),
+            ),
+            (
+                "load2",
+                50.0,
+                forecast(Dict(t0 => [10.0, 50.0], t0 + Hour(2) => [20.0, 50.0])),
+            ),
         ],
         ["load1", "load2"],
     )
@@ -223,7 +253,11 @@ end
 
     # Overlapping windows are an error
     port, demand = peak_demand_portfolio(
-        [("load1", 100.0, forecast(Dict(t0 => [1.0, 0.5], t0 + Hour(1) => [0.2, 0.3])))],
+        [(
+            "load1",
+            100.0,
+            forecast(Dict(t0 => [100.0, 50.0], t0 + Hour(1) => [20.0, 30.0])),
+        )],
         ["load1"],
     )
     @test_throws r"overlapping" get_peak_demand_mw(port, demand)
@@ -348,21 +382,6 @@ end
     @test_throws ErrorException get_wacc(fd_invalid)
 end
 
-@testset "scale_conforming_load" begin
-    p_5bus = build_portfolio()
-    demand_b = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
-    # demand_b is new, with a peak demand of 120 MW and no growth
-    result = PSIP.scale_conforming_load(demand_b, p_5bus, 2026)
-    @test result == 120.0
-end
-
-@testset "get_base_year_for_load" begin
-    p_5bus = build_portfolio()
-    demand_b = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
-    @test PSIP.get_base_year_for_load(demand_b, p_5bus) == get_base_year(p_5bus)
-    @test PSIP.get_base_year_for_load(demand_b, p_5bus) == 2025
-end
-
 @testset "getters edge cases (ExistingDevices branches)" begin
     p_5bus = build_portfolio()
     sys = get_base_system(p_5bus)
@@ -451,10 +470,6 @@ end
     peak = get_peak_demand_mw(p_5bus, demand_b)
     @test peak isa Float64
     @test peak > 0.0
-    # scale_conforming_load on a non-new, conforming demand exercises the else branch
-    scaled = PSIP.scale_conforming_load(demand_b, p_5bus, 2030, 2025)
-    @test scaled isa Float64
-    @test scaled ≈ peak   # growth_rate defaults to 0
 
     # --- get_peak_demand_mw: multiple ExistingDevices attributes -> 0.0 ---
     demand_c = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_c")
@@ -470,7 +485,7 @@ end
     )
     @test get_peak_demand_mw(p_5bus, demand_c) == 0.0
 
-    # --- get_peak_demand_mw: empty names + NON_CONFORMING scale branch ---
+    # --- get_peak_demand_mw: empty names -> 0.0 ---
     demand_d = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_d")
     PSIP.add_supplemental_attribute!(
         p_5bus,
@@ -478,6 +493,4 @@ end
         ExistingDevices(existing_devices=String[]),
     )
     @test get_peak_demand_mw(p_5bus, demand_d) == 0.0
-    PSIP.set_conformity!(demand_d, PSY.LoadConformity.NON_CONFORMING)
-    @test PSIP.scale_conforming_load(demand_d, p_5bus, 2030, 2025) == 0.0  # non-conforming path
 end

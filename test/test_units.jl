@@ -161,6 +161,7 @@ hvdc() = NodalHVDCTransportTechnology{PSY.ACBranch}(;
 )
 
 demand_req() = ProjectedDemand{PSY.PowerLoad}(;
+    financial_data=tech_financials(),
     name="dreq",
     available=true,
     power_systems_type=string(PSY.PowerLoad),

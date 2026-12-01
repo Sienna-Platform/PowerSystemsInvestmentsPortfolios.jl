@@ -388,6 +388,7 @@ function _build_wide_roundtrip_portfolio()
     PSIP.add_technology!(
         portfolio,
         ProjectedDemand{PSY.PowerLoad}(;
+            financial_data=financial_data,
             name="rt_projected_demand",
             power_systems_type="PowerLoad",
             region=region,

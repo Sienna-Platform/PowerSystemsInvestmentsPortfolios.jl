@@ -409,6 +409,7 @@ function build_portfolio()
     )
 
     t_demand_b = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financials,
         #load_growth=0.05,
         name="demand_b",
         available=true,
@@ -432,6 +433,7 @@ function build_portfolio()
     )
 
     t_demand_c = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financials,
         #load_growth=0.05,
         name="demand_c",
         available=true,
@@ -446,6 +448,7 @@ function build_portfolio()
         SingleTimeSeries("ops_peak_load", TimeArray(tstamp_2028_ops, ts_load_d_2028))
 
     t_demand_d = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financials,
         name="demand_d",
         available=true,
         power_systems_type="PowerLoad",

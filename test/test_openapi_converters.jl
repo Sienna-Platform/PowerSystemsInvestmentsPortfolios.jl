@@ -304,6 +304,17 @@ end
     refs = PSIP.OpenAPIRefs()
     orphan = PSY.Area(; input_basis=u"CU", name="orphan", base_power=100.0)
     tech = ProjectedDemand{PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         name="demand",
         power_systems_type="PowerLoad",
         value_of_lost_load=1e5,

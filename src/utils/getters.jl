@@ -166,10 +166,9 @@ Calculates the peak demand (in MW) associated with a given Technology in the Por
 
 A technology with an ExistingDevices supplemental attribute takes its peak demand from the
 existing loads it lists in the base system: the maximum over time of their summed
-`"max_active_power"` profiles (stored per unit of the load's maximum active power), each scaled by the load's maximum active power. The loads
-do not peak at the same time, so this is at most the sum of their maximum active power. A
-load without a `"max_active_power"` time series counts at its maximum active power in every
-time step. A technology without ExistingDevices returns its `peak_demand_mw`.
+`"max_active_power"` profiles, read in MW. The profiles must carry units labels, so
+PowerSystems converts them from the units they are stored in. A load without a
+`"max_active_power"` time series counts at its maximum active power in every time step. A technology without ExistingDevices returns its `peak_demand_mw`.
 
 # Arguments
 
@@ -227,10 +226,7 @@ function _coincident_peak_demand(t::ProjectedDemand, loads::Vector)
             )
         end
     end
-    total = sum(
-        PSY.get_max_active_power(load, u"MW") .* TimeSeries.values(profile) for
-        (load, profile) in zip(with_profile, profiles)
-    )
+    total = sum(TimeSeries.values(profile) for profile in profiles)
     return maximum(total) + constant
 end
 
@@ -238,10 +234,16 @@ _has_load_profile(load) =
     IS.has_time_series(load, PSY.SingleTimeSeries, LOAD_PROFILE_NAME) ||
     IS.has_time_series(load, PSY.Deterministic, LOAD_PROFILE_NAME)
 
-# Normalized profile of a load: its SingleTimeSeries, or else its forecast windows in order
+# Profile of a load in MW: its SingleTimeSeries, or else its forecast windows in order
 function _load_profile(load)
     if IS.has_time_series(load, PSY.SingleTimeSeries, LOAD_PROFILE_NAME)
-        return IS.get_time_series_array(PSY.SingleTimeSeries, load, LOAD_PROFILE_NAME)
+        return PSY.get_time_series_array(
+            PSY.SingleTimeSeries,
+            load,
+            LOAD_PROFILE_NAME,
+            u"MW";
+            quantity=:ActivePower,
+        )
     end
     forecast = IS.get_time_series(PSY.Deterministic, load, LOAD_PROFILE_NAME)
     if IS.get_interval(forecast) < IS.get_horizon(forecast)
@@ -250,28 +252,13 @@ function _load_profile(load)
             "overlapping windows, so it cannot be used as a load profile",
         )
     end
+    factor =
+        PSY.get_time_series_conversion_factor(load, forecast, u"MW"; quantity=:ActivePower)
     windows = [
-        IS.get_time_series_array(load, forecast; start_time=initial_time) for
+        IS.get_time_series_array(load, forecast; start_time=initial_time) .* factor for
         initial_time in IS.get_initial_times(forecast)
     ]
     return vcat(windows...)
-end
-
-function scale_conforming_load(t::ProjectedDemand, p::Portfolio, year::Int64)
-    if get_conformity(t) == PSY.LoadConformity.NON_CONFORMING
-        @warn "Load is not conforming, returning original peak demand without scaling."
-        return get_peak_demand_mw(p, t)
-    else
-        peak_demand = get_peak_demand_mw(p, t)
-        growth_rate = get_growth_rate(t)
-        if is_new(t)
-            reference_year = get_construction_year(t)
-        else
-            reference_year = base_year
-        end
-        scaled_demand = peak_demand * (1 + growth_rate)^(year - reference_year)
-        return scaled_demand
-    end
 end
 
 """
@@ -336,11 +323,6 @@ get_fixed_cost_discharge(t::StorageTechnology, units::_UNIT_OPTIONS) =
     PSY.get_proportional_term(
         PSY.get_value_curve(PSY.get_discharge_variable_cost(get_operation_costs(t, units))),
     )
-
-"""
-Get the base year for a ProjectedDemand, which is the same as the base year for the portfolio it belongs to.
-"""
-get_base_year_for_load(t::ProjectedDemand, p::Portfolio) = get_base_year(p)
 
 """
 Calculate the weighted average cost of capital (WACC) for a Technology based on its TechnologyFinancialData.
