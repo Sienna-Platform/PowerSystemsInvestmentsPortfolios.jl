@@ -13,14 +13,14 @@ conversion between natural units and user-specified display units.
 # ============================================================
 
 """
-    FuelCurveUnits
+    EnergyInputCurveUnits
 
-A `NamedTuple` type `(energy_unit, fuel_unit, currency_unit)` of `Unitful.Units`
-used to describe the units of a `FuelCurve`. Its natural units are
-`(energy_unit=u"MW"*u"hr", fuel_unit=MMBtu, currency_unit=USD)`.
+A `NamedTuple` type `(energy_unit, energy_input_unit, currency_unit)` of `Unitful.Units`
+used to describe the units of an `EnergyInputCurve`. Its natural units are
+`(energy_unit=u"MW"*u"hr", energy_input_unit=MMBtu, currency_unit=USD)`.
 """
-const FuelCurveUnits = NamedTuple{
-    (:energy_unit, :fuel_unit, :currency_unit),
+const EnergyInputCurveUnits = NamedTuple{
+    (:energy_unit, :energy_input_unit, :currency_unit),
     T,
 } where {T <: Tuple{<:Unitful.Units, <:Unitful.Units, <:Unitful.Units}}
 
@@ -35,7 +35,8 @@ const ConversionUnits =
     NamedTuple{(:x_unit, :y_unit), T} where {T <: Tuple{<:Unitful.Units, <:Unitful.Units}}
 
 const _UNIT_AWARE = Union{Technology, Requirement, SupplementalAttribute}
-const _UNIT_OPTIONS = Union{Unitful.Units, ConversionUnits, FuelCurveUnits, IS.NaturalUnit}
+const _UNIT_OPTIONS =
+    Union{Unitful.Units, ConversionUnits, EnergyInputCurveUnits, IS.NaturalUnit}
 
 # Can import relevant units from PSY 
 abstract type UnitCategory end
@@ -53,7 +54,7 @@ struct EmissionsMassCategory <: UnitCategory end
 struct EmissionsCostCategory <: UnitCategory end
 struct EmissionsFuelCategory <: UnitCategory end
 struct EmissionsEnergyCategory <: UnitCategory end
-struct FuelCurveCategory <: UnitCategory end
+struct EnergyInputCurveCategory <: UnitCategory end
 struct PowerCostCategory <: UnitCategory end
 struct EnergyCostCategory <: UnitCategory end
 struct EnergyCostScalarCategory <: UnitCategory end
@@ -81,7 +82,7 @@ const EMISSIONS_MASS = EmissionsMassCategory()
 const EMISSIONS_COST = EmissionsCostCategory()
 const EMISSIONS_FUEL = EmissionsFuelCategory()
 const EMISSIONS_ENERGY = EmissionsEnergyCategory()
-const FUEL_CURVE = FuelCurveCategory()
+const ENERGY_INPUT_CURVE = EnergyInputCurveCategory()
 const POWER_COST = PowerCostCategory()
 const ENERGY_COST = EnergyCostCategory()
 const ENERGY_COST_SCALAR = EnergyCostScalarCategory()
@@ -117,8 +118,8 @@ natural_unit(::EmissionsCostCategory) = USD / tonne
 natural_unit(::EmissionsFuelCategory) = tonne / MMBtu
 natural_unit(::EmissionsEnergyCategory) = Mt / (u"MW" * u"hr")
 natural_unit(::FuelCostCategory) = (x_unit=MMBtu, y_unit=USD)
-natural_unit(::FuelCurveCategory) =
-    (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD)
+natural_unit(::EnergyInputCurveCategory) =
+    (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD)
 
 # --- Return value with its default natural units ---
 function convert_units(c, val::Number, from::UnitCategory, to::IS.NaturalUnit)
@@ -175,7 +176,7 @@ function get_value(
 end
 
 # Operation costs requires special handling for SupplyTechnologies, since it can be a 
-# FuelCurve or CostCurve, and the units are different for each.
+# EnergyInputCurve or CostCurve, and the units are different for each.
 function get_value(
     t::SupplyTechnology,
     field::Val{:operation_costs},
@@ -184,8 +185,8 @@ function get_value(
 )
     value = Base.getproperty(t, val_to_symbol(field))
     variable = get_variable_operation_cost(value)
-    if isa(variable, FuelCurve)
-        from = Val(:fuel_curve)
+    if isa(variable, EnergyInputCurve)
+        from = Val(:energy_input_curve)
     end
     base_unit = natural_unit(_unit_category(from))
     return _natural_unit_conversions(t, value, base_unit, _resolve_nu(to, base_unit))
@@ -213,7 +214,7 @@ function set_value(
 end
 
 # Operation costs requires special handling for SupplyTechnologies, since it can be a 
-# FuelCurve or CostCurve, and the units are different for each.
+# EnergyInputCurve or CostCurve, and the units are different for each.
 function set_value(
     t::T,
     field::Val{:operation_costs},
@@ -221,8 +222,8 @@ function set_value(
     from::_UNIT_OPTIONS,
     to::Val,
 ) where {T <: SupplyTechnology}
-    if isa(get_variable_operation_cost(value), FuelCurve)
-        to = Val(:fuel_curve)
+    if isa(get_variable_operation_cost(value), EnergyInputCurve)
+        to = Val(:energy_input_curve)
     end
     base_unit = natural_unit(_unit_category(to))
     return IS._strip_units(
@@ -289,7 +290,7 @@ _unit_category(::Val{:usd}) = COST
 _unit_category(::Val{:mmbtu}) = FUEL
 _unit_category(::Val{:mmbtu_per_mwh}) = FUEL_CONSUMPTION_ENERGY
 _unit_category(::Val{:mmbtu_per_mw}) = FUEL_CONSUMPTION_POWER
-_unit_category(::Val{:fuel_curve}) = FUEL_CURVE
+_unit_category(::Val{:energy_input_curve}) = ENERGY_INPUT_CURVE
 _unit_category(::Val{:mt}) = EMISSIONS_MASS
 _unit_category(::Val{:usd_per_t}) = EMISSIONS_COST
 _unit_category(::Val{:t_per_mmbtu}) = EMISSIONS_FUEL

@@ -1,4 +1,4 @@
-# USD and MMBtu come from InfrastructureSystems, which defines them for CostCurve and FuelCurve.
+# USD and MMBtu come from InfrastructureSystems, which defines them for CostCurve and EnergyInputCurve.
 using InfrastructureSystems.CommodityUnits: USD, MMBtu
 
 # Emissions units

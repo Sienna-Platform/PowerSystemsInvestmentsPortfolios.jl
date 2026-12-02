@@ -157,7 +157,7 @@ export get_existing_capacity_mw
 export get_existing_capacity_mwh
 export is_new
 export get_heat_rate
-export get_fuel_cost
+export get_energy_input_cost
 export get_variable_cost
 export get_variable_cost_charge
 export get_variable_cost_discharge
@@ -174,7 +174,7 @@ const MU = IS.Mustache
 
 export USD, MMBtu, tonne, Mt, ustrip, uconvert, @u_str
 export POWER, IMPEDANCE, ADMITTANCE, VOLTAGE, CURRENT, INV_TIME, OPS_TIME, ENERGY
-export natural_unit, ConversionUnits, FuelCurveUnits
+export natural_unit, ConversionUnits, EnergyInputCurveUnits
 
 export ThermalFuels
 export PrimeMovers

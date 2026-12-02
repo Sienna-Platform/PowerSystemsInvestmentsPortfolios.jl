@@ -90,10 +90,13 @@ get_operation_costs(supply, (x_unit=u"MW" * u"hr", y_unit=USD))   # USD/MWh
 get_operation_costs(supply, (x_unit=u"kW" * u"hr", y_unit=USD))   # USD/kWh
 ```
 
-A cost built on a `FuelCurve` spans three axes and takes [`FuelCurveUnits`](@ref):
+A cost built on an `EnergyInputCurve` spans three axes and takes [`EnergyInputCurveUnits`](@ref):
 
 ```julia
-get_operation_costs(supply, (energy_unit=u"kW" * u"hr", fuel_unit=MMBtu, currency_unit=USD))
+get_operation_costs(
+    supply,
+    (energy_unit=u"kW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD),
+)
 ```
 
 Capital costs are a [`CapitalCost`](@ref) or [`StorageCapitalCost`](@ref) whose curves are
@@ -141,4 +144,4 @@ natural_unit(OPS_TIME)   # hr
   - [Units and Unit Conversions](@ref)
   - [`natural_unit`](@ref)
   - [`ConversionUnits`](@ref)
-  - [`FuelCurveUnits`](@ref)
+  - [`EnergyInputCurveUnits`](@ref)

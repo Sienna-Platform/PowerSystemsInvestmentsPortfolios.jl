@@ -6,7 +6,7 @@
 #
 # PSIP carries no per-unit basis of its own, so unlike PSY's converters these take no
 # `Val{:COMPONENT_BASE}`/`Val{:NATURAL_UNITS}` argument. The one place a unit marker still
-# appears is `CostCurve`/`FuelCurve`'s own `power_units` type parameter
+# appears is `CostCurve`/`EnergyInputCurve`'s own `power_units` type parameter
 # (`NaturalUnit`/`ComponentBaseUnit`/`SystemBaseUnit`) — that is intrinsic to those PSY types
 # themselves, not a PSIP concept, so it is handled exactly as PSY handles it.
 #
@@ -132,7 +132,7 @@ end
 # a bare concrete PC curve/function-data struct — both resolve to the same IS type, so one
 # family suffices. The `_to_openapi` direction is asymmetric: some PSY fields need the wrapped
 # `PC.ValueCurve` oneOf (`PSY.ValueCurve`-typed fields, `CostCurve.value_curve`) and others need
-# the bare concrete curve (`vom_cost`, `startup_fuel_offtake`), so the bare recursion lives in
+# the bare concrete curve (`vom_cost`, `startup_energy_input_offtake`), so the bare recursion lives in
 # the private `_value_curve_body_to_openapi` family and `convert_value_curve_to_openapi` wraps it.
 
 convert_value_curve(fd::PC.LinearFunctionData) =
@@ -182,7 +182,7 @@ _value_curve_optional(po) = convert_value_curve(po)
 # ── operational costs ────────────────────────────────────────────────────────
 #
 # `ThermalGenerationCost`, `StorageCost`, `RenewableGenerationCost`, `HydroGenerationCost`,
-# and the `CostCurve`/`FuelCurve` (`ProductionVariableCostCurve`) pair nested inside them are
+# and the `CostCurve`/`EnergyInputCurve` (`ProductionVariableCostCurve`) pair nested inside them are
 # covered. `SupplyTechnology.operation_costs` is typed as the abstract `PSY.OperationalCost`
 # (not narrowed to these four), but on import it arrives wrapped in `PC.GenericOperationCost`,
 # whose oneOf discriminator (`cost_type`) only resolves `HYDRO_GEN`/`RENEWABLE`/`THERMAL` —
@@ -214,7 +214,7 @@ function _power_units_marker(s::AbstractString)
     )
 end
 
-# ── vom_cost / startup_fuel_offtake: always a LINEAR InputOutputCurve ──────────
+# ── vom_cost / startup_energy_input_offtake: always a LINEAR InputOutputCurve ──────────
 
 _as_linear_curve(curve::LinearCurve, ::AbstractString) = curve
 _as_linear_curve(curve, context::AbstractString) = error(
@@ -225,14 +225,14 @@ _as_linear_curve(curve, context::AbstractString) = error(
 _vom_cost(::_NoWireValue) = LinearCurve(0.0)
 _vom_cost(io::PC.InputOutputCurve) = _linear_curve_no_input_at_zero(io, "vom_cost")
 
-_startup_fuel_offtake(::_NoWireValue) = LinearCurve(0.0)
-_startup_fuel_offtake(io::PC.InputOutputCurve) =
-    _linear_curve_no_input_at_zero(io, "startup_fuel_offtake")
+_startup_energy_input_offtake(::_NoWireValue) = LinearCurve(0.0)
+_startup_energy_input_offtake(io::PC.InputOutputCurve) =
+    _linear_curve_no_input_at_zero(io, "startup_energy_input_offtake")
 
 """
-`vom_cost` / `startup_fuel_offtake` are canonically linear curves with no `input_at_zero`
+`vom_cost` / `startup_energy_input_offtake` are canonically linear curves with no `input_at_zero`
 (that is how PSY constructs them, and the export side cannot preserve it). The generated
-`CostCurve`/`FuelCurve` OpenAPI models fill an omitted `vom_cost` with a default whose
+`CostCurve`/`EnergyInputCurve` OpenAPI models fill an omitted `vom_cost` with a default whose
 `input_at_zero` is `0.0` — a spec-default artifact — so rebuild the canonical linear curve
 (`input_at_zero = nothing`) rather than round-trip that zero.
 """
@@ -241,14 +241,14 @@ function _linear_curve_no_input_at_zero(io::PC.InputOutputCurve, context::Abstra
     return InputOutputCurve(get_function_data(curve))
 end
 
-# ── fuel_cost: a bare number, or (unimplemented) a time-series reference ──────
+# ── energy_input_cost: a bare number, or (unimplemented) a time-series reference ──────
 
 convert_cost(v::Real) = Float64(v)
 convert_cost(v::AbstractString) = error(
     "convert_cost: a String variant (\"$v\") — a time-series reference — is not implemented",
 )
 
-# ── ProductionVariableCostCurve: CostCurve / FuelCurve ─────────────────────────
+# ── ProductionVariableCostCurve: CostCurve / EnergyInputCurve ─────────────────────────
 
 function convert_cost(c::PC.CostCurve)
     return CostCurve(;
@@ -258,32 +258,44 @@ function convert_cost(c::PC.CostCurve)
     )
 end
 
-# convert_cost builds the FuelCurve in MMBtu, so a document must state its fuel in MMBtu.
-const WIRE_FUEL_UNITS = "MMBTU"
+# convert_cost builds the EnergyInputCurve in MMBtu, so a document must state its fuel in MMBtu.
+const WIRE_ENERGY_INPUT_UNITS = "MMBTU"
 
-function _require_wire_fuel_units(f::PC.FuelCurve)
-    units = f.fuel_units.value
-    if units != WIRE_FUEL_UNITS
+function _require_wire_energy_input_units(f::PC.EnergyInputCurve)
+    units = f.energy_input_units.value
+    if units != WIRE_ENERGY_INPUT_UNITS
         throw(
             ArgumentError(
-                "convert_cost: FuelCurve.fuel_units is $units; only $WIRE_FUEL_UNITS is supported",
+                "convert_cost: EnergyInputCurve.energy_input_units is $units; only $WIRE_ENERGY_INPUT_UNITS is supported",
             ),
         )
     end
     return
 end
 
-function convert_cost(f::PC.FuelCurve)
-    _require_wire_fuel_units(f)
-    return FuelCurve(;
-        value_curve=convert_value_curve(_require(f.value_curve, "FuelCurve.value_curve")),
+function convert_cost(f::PC.EnergyInputCurve)
+    _require_wire_energy_input_units(f)
+    return EnergyInputCurve(;
+        value_curve=convert_value_curve(
+            _require(f.value_curve, "EnergyInputCurve.value_curve"),
+        ),
         power_units=_power_units_marker(f.power_units),
-        fuel_units=MMBtu,
-        fuel_cost=convert_cost(_require(f.fuel_cost, "FuelCurve.fuel_cost")),
-        startup_fuel_offtake=_startup_fuel_offtake(f.startup_fuel_offtake),
+        energy_input_units=MMBtu,
+        energy_input_cost=convert_cost(
+            _require(f.energy_input_cost, "EnergyInputCurve.energy_input_cost"),
+        ),
+        startup_energy_input_offtake=_startup_energy_input_offtake(
+            f.startup_energy_input_offtake,
+        ),
         vom_cost=_vom_cost(f.vom_cost),
+        energy_input_type=_energy_input_type_from_wire(f.energy_input_type),
     )
 end
+
+# An `energy_input_type` left off the wire is the schema default, fuel.
+_energy_input_type_from_wire(::_NoWireValue) = IS.EnergyInputType.FUEL
+_energy_input_type_from_wire(t::PC.EnergyInputType) =
+    IS.deserialize(IS.EnergyInputType.Value, t.value)
 
 # oneOf ProductionVariableCostCurve wrapper: unwrap to the concrete variant above.
 convert_cost(w::PC.ProductionVariableCostCurve) = convert_cost(w.value)

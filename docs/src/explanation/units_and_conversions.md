@@ -65,10 +65,10 @@ Capital costs are not unit-aware fields: [`CapitalCost`](@ref) and
 [`StorageCapitalCost`](@ref) hold curves that are always in USD/MW (USD/MWh for storage
 energy).
 
-Fuel-consumption curves (`FuelCurve`) span three axes and use the
-[`FuelCurveUnits`](@ref) form `(energy_unit=…, fuel_unit=…, currency_unit=…)`, whose
-natural units are `(energy_unit=u"MW"*u"hr", fuel_unit=MMBtu, currency_unit=USD)`. An
-`operation_costs` field whose variable cost is a `FuelCurve` takes this form instead of
+Fuel-consumption curves (`EnergyInputCurve`) span three axes and use the
+[`EnergyInputCurveUnits`](@ref) form `(energy_unit=…, energy_input_unit=…, currency_unit=…)`, whose
+natural units are `(energy_unit=u"MW"*u"hr", energy_input_unit=MMBtu, currency_unit=USD)`. An
+`operation_costs` field whose variable cost is an `EnergyInputCurve` takes this form instead of
 `(x_unit, y_unit)`.
 
 ## The units-aware accessor pattern
@@ -174,7 +174,7 @@ When you call an accessor, the request passes through three layers:
       + scalars go straight to `convert_units` (a thin wrapper over `Unitful.uconvert`);
       + compound fields (`MinMax`, `UpDown`, `InOut`, start-up stages) convert each
         component;
-      + `FunctionData`, `ValueCurve`, `CostCurve`, `FuelCurve`, and `OperationalCost`
+      + `FunctionData`, `ValueCurve`, `CostCurve`, `EnergyInputCurve`, and `OperationalCost`
         structures convert each of their coefficients along the correct axis, so a
         whole cost curve can be re-expressed in new units in one call.
 
@@ -194,4 +194,4 @@ preserving its shape.
   - [How to work with units](@ref)
   - [`natural_unit`](@ref)
   - [`ConversionUnits`](@ref)
-  - [`FuelCurveUnits`](@ref)
+  - [`EnergyInputCurveUnits`](@ref)

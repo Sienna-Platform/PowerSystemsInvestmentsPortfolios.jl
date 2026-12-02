@@ -109,7 +109,7 @@ t_thermal = SupplyTechnology{PSY.ThermalStandard}(;
         interconnection_cost=0.0,
     ),
     operation_costs=ThermalGenerationCost(;
-        variable_operation_cost=FuelCurve(LinearCurve(10.5), MMBtu, 1.12),
+        variable_operation_cost=EnergyInputCurve(LinearCurve(10.5), MMBtu, 1.12),
         fixed=0.0,
         start_up=0.0,
         shut_down=0.0,

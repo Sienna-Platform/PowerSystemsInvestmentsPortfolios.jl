@@ -303,8 +303,8 @@ end
     @test PSIP.natural_unit(PSIP.POWER_COST) == (x_unit=u"MW", y_unit=USD)
     @test PSIP.natural_unit(PSIP.ENERGY_COST) == (x_unit=u"MW" * u"hr", y_unit=USD)
     @test PSIP.natural_unit(PSIP.FUEL_COST) == (x_unit=MMBtu, y_unit=USD)
-    @test PSIP.natural_unit(PSIP.FUEL_CURVE) ==
-          (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD)
+    @test PSIP.natural_unit(PSIP.ENERGY_INPUT_CURVE) ==
+          (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD)
 
     # _unit_category resolves the schema tokens used by the generated code.
     @test PSIP._unit_category(Val(:mw)) === PSIP.POWER
@@ -400,7 +400,7 @@ end
     @test navg.input_at_zero ≈ 2.0e6
 end
 
-@testset "CostCurve / FuelCurve conversions" begin
+@testset "CostCurve / EnergyInputCurve conversions" begin
     t = supply()
     io = InputOutputCurve(LinearFunctionData(0.5, 10.0), 1.0)
 
@@ -414,16 +414,16 @@ end
     @test ncc isa CostCurve
     @test ncc.value_curve.function_data.proportional_term ≈ 0.5
 
-    fc = FuelCurve(io, MMBtu, 100.0, LinearCurve(1.0), LinearCurve(1.0))
+    fc = EnergyInputCurve(io, MMBtu, 100.0, LinearCurve(1.0), LinearCurve(1.0))
     nfc = PSIP._natural_unit_conversions(
         t,
         fc,
-        (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD),
-        (energy_unit=u"MW" * u"hr", fuel_unit=u"btu", currency_unit=USD),
+        (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD),
+        (energy_unit=u"MW" * u"hr", energy_input_unit=u"btu", currency_unit=USD),
     )
-    @test nfc isa FuelCurve
+    @test nfc isa EnergyInputCurve
     @test nfc.value_curve.function_data.proportional_term ≈ 5.0e5
-    @test nfc.fuel_cost ≈ 1.0e-4
+    @test nfc.energy_input_cost ≈ 1.0e-4
 end
 
 @testset "OperationalCost conversions" begin
@@ -443,16 +443,16 @@ end
     @test ngc.fixed ≈ 1.0e5
 
     io = InputOutputCurve(LinearFunctionData(0.5, 10.0), 1.0)
-    fc = FuelCurve(io, MMBtu, 100.0, LinearCurve(1.0), LinearCurve(1.0))
+    fc = EnergyInputCurve(io, MMBtu, 100.0, LinearCurve(1.0), LinearCurve(1.0))
     gfc = ThermalGenerationCost(fc, 100.0, (hot=100.0, warm=50.0, cold=10.0), 0.0)
     ngfc = PSIP._natural_unit_conversions(
         t,
         gfc,
-        (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD),
-        (energy_unit=u"MW" * u"hr", fuel_unit=u"btu", currency_unit=USD),
+        (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD),
+        (energy_unit=u"MW" * u"hr", energy_input_unit=u"btu", currency_unit=USD),
     )
     @test ngfc isa ThermalGenerationCost
-    @test ngfc.variable_operation_cost.fuel_cost ≈ 1.0e-4
+    @test ngfc.variable_operation_cost.energy_input_cost ≈ 1.0e-4
     @test ngfc.start_up == (hot=100.0, warm=50.0, cold=10.0)
 
     sc = StorageCost(;

@@ -52,7 +52,7 @@ t_thermal = SupplyTechnology{PSY.ThermalStandard}(;
     region=[z1],
     capital_costs=CapitalCost(; capital_cost=LinearCurve(6_937_377.0)),
     operation_costs=ThermalGenerationCost(;
-        variable_operation_cost=FuelCurve(LinearCurve(10.5), MMBtu, 1.12),
+        variable_operation_cost=EnergyInputCurve(LinearCurve(10.5), MMBtu, 1.12),
         fixed=0.0,
         start_up=0.0,
         shut_down=0.0,

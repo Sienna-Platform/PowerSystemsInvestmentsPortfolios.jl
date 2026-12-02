@@ -407,7 +407,7 @@ a cost's `association_id` resolving to the series it named. A sidecar that broug
 `.sn` archive, an older bundle, and a PowerSystemCaseBuilder cache all take.
 
 Runs before the component pass, not after it: a `MarketBidTimeSeriesCost` or time-series
-`FuelCurve` resolves its `association_id` against the store while its owner is being built,
+`EnergyInputCurve` resolves its `association_id` against the store while its owner is being built,
 so the rows have to be there first.
 """
 _load_time_series_associations!(::Portfolio, ::PI.PortfolioDocument, ::Nothing) = nothing

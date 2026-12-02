@@ -190,41 +190,48 @@ function _natural_unit_conversions(
     )
 end
 
-# ---- FuelCurve ----
+# ---- EnergyInputCurve ----
 function _natural_unit_conversions(
     base,
-    v::FuelCurve,
-    from::FuelCurveUnits,
-    to::FuelCurveUnits,
+    v::EnergyInputCurve,
+    from::EnergyInputCurveUnits,
+    to::EnergyInputCurveUnits,
 )
-    # Construct conversion units for fields of FuelCurve
-    from_fuel_consumption = (x_unit=from.energy_unit, y_unit=from.fuel_unit)
+    # Construct conversion units for fields of EnergyInputCurve
+    from_fuel_consumption = (x_unit=from.energy_unit, y_unit=from.energy_input_unit)
     from_vom_cost = (x_unit=from.energy_unit, y_unit=from.currency_unit)
-    from_fuel_cost = from.currency_unit / from.fuel_unit
+    from_fuel_cost = from.currency_unit / from.energy_input_unit
 
-    to_fuel_consumption = (x_unit=to.energy_unit, y_unit=to.fuel_unit)
+    to_fuel_consumption = (x_unit=to.energy_unit, y_unit=to.energy_input_unit)
     to_vom_cost = (x_unit=to.energy_unit, y_unit=to.currency_unit)
-    to_fuel_cost = to.currency_unit / to.fuel_unit
+    to_fuel_cost = to.currency_unit / to.energy_input_unit
 
-    return FuelCurve(
+    return EnergyInputCurve(
         _natural_unit_conversions(
             base,
             v.value_curve,
             from_fuel_consumption,
             to_fuel_consumption,
         ),
-        to.fuel_unit,
-        isa(v.fuel_cost, Float64) ?
+        IS.NaturalUnit(),
+        to.energy_input_unit,
+        isa(v.energy_input_cost, Float64) ?
         IS._strip_units(
-            _natural_unit_conversions(base, v.fuel_cost, from_fuel_cost, to_fuel_cost),
-        ) : v.fuel_cost,
+            _natural_unit_conversions(
+                base,
+                v.energy_input_cost,
+                from_fuel_cost,
+                to_fuel_cost,
+            ),
+        ) : v.energy_input_cost,
         _natural_unit_conversions(
             base,
-            v.startup_fuel_offtake,
+            v.startup_energy_input_offtake,
             from_fuel_consumption,
             to_fuel_consumption,
         ),
         _natural_unit_conversions(base, v.vom_cost, from_vom_cost, to_vom_cost),
+        IS.get_energy_input_type(v),
     )
 end
 
@@ -232,8 +239,8 @@ end
 function _natural_unit_conversions(
     base,
     v::ThermalGenerationCost,
-    from::FuelCurveUnits,
-    to::FuelCurveUnits,
+    from::EnergyInputCurveUnits,
+    to::EnergyInputCurveUnits,
 )
     if isa(get_variable_operation_cost(v), CostCurve)
         @error "Variable Cost is a CostCurve. Use ConversionUnits for conversion."
@@ -272,8 +279,8 @@ function _natural_unit_conversions(
     from::ConversionUnits,
     to::ConversionUnits,
 )
-    if isa(get_variable_operation_cost(v), FuelCurve)
-        @error "Variable Cost is a FuelCurve. Use FuelCurveUnits for conversion."
+    if isa(get_variable_operation_cost(v), EnergyInputCurve)
+        @error "Variable Cost is an EnergyInputCurve. Use EnergyInputCurveUnits for conversion."
     end
 
     start_up = _natural_unit_conversions(
