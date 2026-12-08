@@ -271,7 +271,7 @@ function build_portfolio()
     ######## Retirement, Retrofits, and Existing Capacity #######
     #############################################################
 
-    thermal = collect(IS.get_components(ThermalStandard, sys))
+    thermal = sort!(collect(IS.get_components(ThermalStandard, sys)); by=PSY.get_name)
 
     retro1 = AggregateRetrofitPotential(id=50, retrofit_id=1, retrofit_fraction=0.5)
 
