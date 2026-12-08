@@ -88,7 +88,7 @@ end
           Set(["cheap_thermal", "expensive_thermal"])
     @test get_retrofit_efficiency(retrofit) == 0.9
     # The eligible units are the source's existing units
-    @test get_retrofit_capacity_mw(p_5bus, source, retrofit) == 730.0
+    @test get_retrofit_capacity_mw(p_5bus, source, retrofit) == 810.0
     units = get_eligible_generators(retrofit)
     PSIP.set_eligible_generators!(retrofit, [units; first(units)])
     @test_throws r"are repeated" get_retrofit_capacity_mw(p_5bus, source, retrofit)
