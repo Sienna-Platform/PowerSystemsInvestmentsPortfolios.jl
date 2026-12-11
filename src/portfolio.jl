@@ -31,8 +31,9 @@ mutable struct PortfolioMetadata <: IS.InfrastructureSystemsType
     uuid::Base.UUID
 end
 
-PortfolioMetadata(name, description, data_source) =
-    PortfolioMetadata(name, description, data_source, IS.make_uuid())
+function PortfolioMetadata(name, description, data_source)
+    return PortfolioMetadata(name, description, data_source, IS.make_uuid())
+end
 
 mutable struct Portfolio <: IS.ComponentContainer
     aggregation::Type{<:Union{PSY.ACBus, PSY.AggregationTopology}}
