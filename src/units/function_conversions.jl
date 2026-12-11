@@ -123,7 +123,7 @@ convert_fuel_units(curve::IS.CostCurve, ::Unitful.Units) = curve
 
 function convert_fuel_units(curve::IS.EnergyInputCurve, units::Unitful.Units)
     from = IS.get_energy_input_units(curve)
-    from == units && return curve
+    from == units && IS.get_energy_input_cost_units(curve) == USD / units && return curve
     if !isnothing(IS.get_energy_input_cost_time_series(curve))
         throw(
             ArgumentError(
@@ -151,7 +151,11 @@ function convert_fuel_units(curve::IS.EnergyInputCurve, units::Unitful.Units)
 end
 
 function convert_fuel_units(cost::PSY.OperationalCost, units::Unitful.Units)
-    needs_conversion(x) = x isa IS.EnergyInputCurve && IS.get_energy_input_units(x) != units
+    needs_conversion(x) =
+        x isa IS.EnergyInputCurve && (
+            IS.get_energy_input_units(x) != units ||
+            IS.get_energy_input_cost_units(x) != USD / units
+        )
     any(needs_conversion, _fields(cost)) || return cost
     return typeof(cost)(
         (

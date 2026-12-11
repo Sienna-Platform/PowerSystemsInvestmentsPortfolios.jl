@@ -395,6 +395,17 @@ end
     )
     @test IS.get_energy_input_type(PSIP.convert_fuel_units(heat, MMBtu)) ==
           IS.EnergyInputType.HEAT
+    # Already in the requested unit but priced per another: the price is still restated.
+    mmbtu_per_gj = EnergyInputCurve(;
+        value_curve=io,
+        energy_input_units=MMBtu,
+        energy_input_cost=4.0,
+        energy_input_cost_units=USD / u"GJ",
+    )
+    restated = PSIP.convert_fuel_units(mmbtu_per_gj, MMBtu)
+    @test IS.get_energy_input_cost_units(restated) == USD / MMBtu
+    @test IS.get_energy_input_cost(restated) ≈
+          4.0 * ustrip(uconvert(USD / MMBtu, 1.0 * USD / u"GJ"))
     @test get_proportional_term(IS.get_startup_energy_input_offtake(curve)) ≈ 2.0 * gj
     @test get_vom_cost(curve) == LinearCurve(1.0)
     @test converted.fixed == 100.0
