@@ -71,9 +71,9 @@ capital cost curves (USD/MW; USD/MWh for storage energy) convert their x-axis, a
 `interconnection_cost` is a USD/MW rate.
 
 Operating costs (`operation_costs`, `operation_costs_inverter`) are different: their
-`CostCurve`s and `FuelCurve`s carry their own units, as in PowerSystems. Each records the
+`CostCurve`s and `EnergyInputCurve`s carry their own units, as in PowerSystems. Each records the
 basis of its power axis, which must be natural units (a portfolio has no base power, so a
-per-unit curve is an error), and a `FuelCurve` records the fuel it is in (`fuel_units`, such
+per-unit curve is an error), and a `EnergyInputCurve` records the fuel it is in (`energy_input_units`, such
 as MMBtu or GJ). Their accessors take natural units, which return the cost as stored, or a
 fuel unit, which converts the fuel of any fuel curve; the power and currency axes are not
 converted.

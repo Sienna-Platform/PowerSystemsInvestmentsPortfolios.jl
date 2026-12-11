@@ -5,9 +5,9 @@
 # PO constructors.
 #
 # PSIP carries no per-unit basis of its own, so unlike PSY's converters these take no
-# `Val{:COMPONENT_BASE}`/`Val{:NATURAL_UNITS}` argument. A `CostCurve`/`FuelCurve` still
+# `Val{:COMPONENT_BASE}`/`Val{:NATURAL_UNITS}` argument. A `CostCurve`/`EnergyInputCurve` still
 # records its own `power_units`, which must be `NATURAL_UNITS`: a portfolio has no base power
-# to interpret a per-unit curve with. A `FuelCurve` also records its `fuel_units`.
+# to interpret a per-unit curve with. A `EnergyInputCurve` also records its `energy_input_units`.
 #
 # PO fields are accessed with dot notation throughout (`po.value_curve`, `po.function_data`),
 # matching the OpenAPI model convention — PO structs are `OpenAPI.jl`-generated kwarg structs,
@@ -256,27 +256,31 @@ function convert_cost(c::PC.CostCurve)
     )
 end
 
-# The fuel units a document can state (the schema's `FuelUnit` enum)
+# The fuel units a document can state (the schema's `EnergyInputUnit` enum)
 const WIRE_FUEL_UNITS = Dict("MMBTU" => MMBtu, "GJ" => u"GJ")
 
-function _fuel_units(f::PC.FuelCurve)
-    units = f.fuel_units.value
+function _fuel_units(f::PC.EnergyInputCurve)
+    units = f.energy_input_units.value
     haskey(WIRE_FUEL_UNITS, units) && return WIRE_FUEL_UNITS[units]
     throw(
         ArgumentError(
-            "convert_cost: FuelCurve.fuel_units is $units; expected one of " *
+            "convert_cost: EnergyInputCurve.energy_input_units is $units; expected one of " *
             "$(join(sort!(collect(keys(WIRE_FUEL_UNITS))), ", "))",
         ),
     )
 end
 
-function convert_cost(f::PC.FuelCurve)
-    return FuelCurve(;
-        value_curve=convert_value_curve(_require(f.value_curve, "FuelCurve.value_curve")),
+function convert_cost(f::PC.EnergyInputCurve)
+    return EnergyInputCurve(;
+        value_curve=convert_value_curve(
+            _require(f.value_curve, "EnergyInputCurve.value_curve"),
+        ),
         power_units=_power_units_marker(f.power_units),
-        fuel_units=_fuel_units(f),
-        fuel_cost=convert_cost(_require(f.fuel_cost, "FuelCurve.fuel_cost")),
-        startup_fuel_offtake=_startup_fuel_offtake(f.startup_fuel_offtake),
+        energy_input_units=_fuel_units(f),
+        energy_input_cost=convert_cost(
+            _require(f.energy_input_cost, "EnergyInputCurve.energy_input_cost"),
+        ),
+        startup_energy_input_offtake=_startup_fuel_offtake(f.startup_energy_input_offtake),
         vom_cost=_vom_cost(f.vom_cost),
         energy_input_type=_energy_input_type_from_wire(f.energy_input_type),
     )

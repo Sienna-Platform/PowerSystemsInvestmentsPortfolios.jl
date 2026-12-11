@@ -275,7 +275,7 @@ end
 
 @testset "get_heat_rate / get_energy_input_cost / get_variable_cost" begin
     p_5bus = build_portfolio()
-    # cheap_thermal uses a FuelCurve — heat_rate and fuel_cost are defined
+    # cheap_thermal uses a EnergyInputCurve — heat_rate and fuel_cost are defined
     # Operating costs carry their own units: natural units, or a fuel unit for fuel curves
     fc_units = MMBtu
     cost_units = u"NU"
