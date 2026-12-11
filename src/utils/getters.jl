@@ -91,9 +91,8 @@ function get_existing_capacity_mw(
     end
 end
 
-# Capacity in MW of one existing device: maximum active power for generators and loads, the
-# maximum output for storage, the circuit rating for transformers, and the rating for
-# everything else (lines).
+# Capacity in MW of one existing device: maximum active power for generators and loads, maximum
+# output for storage, and the rating otherwise (the circuit's for transformers).
 _existing_capacity_mw(device::PSY.StaticInjection) = PSY.get_max_active_power(device, u"MW")
 _existing_capacity_mw(device::PSY.Storage) =
     PSY.get_output_active_power_limits(device, u"MW").max
@@ -154,7 +153,6 @@ function get_existing_capacity_mwh(p::Portfolio, t::StorageTechnology)
         gen_names = get_existing_devices(only(attr))
         comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
 
-        # Check if any of the components returned nothing
         filtered_comp = filter(x -> !isnothing(x), comp)
         if length(filtered_comp) != length(gen_names)
             @error "Not all names in ExistingDevices matched generators in the base system"

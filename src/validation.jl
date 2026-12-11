@@ -209,9 +209,6 @@ function validate_technology(technology::StorageTechnology)
 end
 
 function validate_technology(technology::ColocatedSupplyStorageTechnology)
-    # The supply and storage portions are separate portfolio components referenced by this
-    # composite; validate the shared inverter that couples them to the grid here, and reuse
-    # each referenced technology's own rules for its portion.
     is_valid = _validate_nonnegative_limits(
         technology,
         get_inverter_capacity_limits(technology, u"NU"),

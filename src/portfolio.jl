@@ -38,8 +38,8 @@ end
 mutable struct Portfolio <: IS.ComponentContainer
     aggregation::Type{<:Union{PSY.ACBus, PSY.AggregationTopology}}
     data::IS.SystemData # Inputs to the model
-    base_system::PSY.System #Base system storing existing data
-    investment_schedule::Union{Nothing, InvestmentScheduleResults} # Investment decisions container i.e., model outputs. Container TBD
+    base_system::PSY.System # Base system storing existing data
+    investment_schedule::Union{Nothing, InvestmentScheduleResults} # Model outputs
     time_series_directory::Union{Nothing, String}
     metadata::PortfolioMetadata
     internal::IS.InfrastructureSystemsInternal
@@ -202,9 +202,8 @@ Set the base system of the portfolio.
 """
 set_base_system!(val::Portfolio, system::PSY.System) = val.base_system = system
 
-# Holdover from the pre-document serialization path (mirrors PowerSystems' own definition in
-# base.jl). The document-based import never sets this flag, so it defaults to `false`; it stays
-# as the defensive default `add_technology!` reads for `allow_existing_time_series`.
+# Mirrors PowerSystems' definition in base.jl. The document import never sets the flag, so
+# `add_technology!` reads `false` for `allow_existing_time_series`.
 _is_deserialization_in_progress(portfolio::Portfolio) =
     get(get_ext(portfolio), "deserialization_in_progress", false)
 
@@ -239,9 +238,8 @@ function add_technology!(
     return
 end
 
-# Attach `technology` without running its addition hook. `add_technology!` is this plus
-# `handle_technology_addition!`; the document import calls this directly so it can attach
-# supplemental attributes before any technology is masked (see `mask_owned_technologies!`).
+# `add_technology!` without its addition hook: the document import attaches supplemental
+# attributes before any technology is masked (see `mask_owned_technologies!`).
 function _add_technology!(
     portfolio::Portfolio,
     technology::Technology;
@@ -615,10 +613,7 @@ end
 function handle_component_removal!(portfolio::Portfolio, technology::Technology)
     _handle_technology_removal_common!(technology)
     handle_technology_removal!(portfolio, technology)
-    # This may have to be refactored if handle_component_removal! needs to be implemented
-    # for a subtype.
     # TODO: Check if clear_services makes sense for technologies
-    # clear_services!(technology)
     return
 end
 
@@ -781,14 +776,7 @@ function check_technology_removal(
     technology::T,
 ) where {T <: Technology}
     # TODO: Implement checks if needed
-    if 1 == 2
-        throw(
-            ArgumentError(
-                "Tech $(get_name(technology)) cannot be removed for a specific logic",
-            ),
-        )
-        return
-    end
+    return
 end
 
 """
@@ -914,9 +902,6 @@ end
 Add policy requirement to portfolio
 """
 function add_requirement!(portfolio::Portfolio, req::Requirement)
-    #return PSY.add_service!(portfolio.data, req)
-    #skip_validation = false
-    #skip_validation = _validate_or_skip!(sys, service, skip_validation)
     return IS.add_component!(portfolio.data, req, skip_validation=false)
 end
 
@@ -961,7 +946,6 @@ function get_contributing_technologies(
     port::Portfolio,
     requirement::T,
 ) where {T <: Requirement}
-    #throw_if_not_attached(requirement, port)
     return [
         x for x in get_technologies(supports_requirements, Technology, port) if
         has_requirement(x, requirement)

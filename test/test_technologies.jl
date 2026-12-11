@@ -96,7 +96,6 @@
     supply_ext = Dict("supply" => "meta")
     supply_regions = PSY.Topology[bus_a, area_b]
 
-    # SupplyTechnology: all fields
     PSIP.set_requirements!(supply, supply_req)
     PSIP.set_outage_factor!(supply, (planned=0.05, forced=0.05))
     PSIP.set_prime_mover_type!(supply, PrimeMovers.OT)

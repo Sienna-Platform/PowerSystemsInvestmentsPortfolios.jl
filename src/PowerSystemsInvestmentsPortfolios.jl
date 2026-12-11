@@ -194,9 +194,8 @@ export ThermalFuels
 export PrimeMovers
 export StorageTech
 
-# Topology lives in the base `PSY.System` and technologies reference it directly, so the
-# PowerSystems topology types are re-exported: building a portfolio needs no `PSY.` prefix.
-# These are the same bindings PowerSystems exports, so `using` both packages does not clash.
+# Topology lives in the base `PSY.System`, so its types are re-exported; they are the same
+# bindings PowerSystems exports, so `using` both packages does not clash.
 export Topology
 export AggregationTopology
 export Area
@@ -205,9 +204,8 @@ export Arc
 export Bus
 export ACBus
 export DCBus
-# What constructing that topology needs. `input_basis` is a Unitful unit — `u"CU"` (component
-# base) or `u"NU"` (natural units) — and `@u_str` only finds those when the `PerUnit` unit
-# module is bound by name in the calling module, so it is re-exported next to `@u_str`.
+# `@u_str` only finds `u"CU"` / `u"NU"` (for `input_basis`) when the `PerUnit` unit module is
+# bound by name in the calling module.
 export PerUnit
 export ACBusTypes
 # The unit-system markers `to_file`'s `base_system_units` takes. PSIP has no system-base

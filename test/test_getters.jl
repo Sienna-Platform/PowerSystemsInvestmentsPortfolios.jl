@@ -445,7 +445,7 @@ end
         thermal,
         ExistingDevices(existing_devices=["extra"]),
     )
-    @test get_existing_capacity_mw(p_5bus, thermal) == 0.0   # >1 attr
+    @test get_existing_capacity_mw(p_5bus, thermal) == 0.0
 
     # --- get_existing_capacity_mw: empty ExistingDevices name list -> 0.0 ---
     wind = get_technology(SupplyTechnology{RenewableDispatch}, p_5bus, "wind")
