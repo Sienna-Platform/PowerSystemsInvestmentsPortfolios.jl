@@ -119,6 +119,14 @@ end
     @test PSIP.get_description(port) == description
 end
 
+@testset "Test portfolio UUID" begin
+    port = Portfolio()
+    @test PSIP.get_portfolio_uuid(port) != PSIP.get_portfolio_uuid(Portfolio())
+    uuid = PSIP.IS.make_uuid()
+    PSIP.set_portfolio_uuid!(port, uuid)
+    @test PSIP.get_portfolio_uuid(port) == uuid
+end
+
 @testset "Test Portfolio constructors and financial accessors" begin
     base_system = PSY.System(100.0)
 

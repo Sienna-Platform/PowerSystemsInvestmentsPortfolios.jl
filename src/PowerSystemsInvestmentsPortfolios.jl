@@ -122,6 +122,8 @@ export get_discount_rate
 export get_investment_schedule
 export get_base_system
 export set_description!
+export get_portfolio_uuid
+export set_portfolio_uuid!
 export set_name!
 export set_inflation_rate!
 export set_interest_rate!

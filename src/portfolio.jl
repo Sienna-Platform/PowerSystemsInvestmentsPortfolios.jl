@@ -22,12 +22,17 @@ Stores metadata about the portfolio.
   - `name::Union{Nothing, String}`: Name of the portfolio
   - `description::Union{Nothing, String}`: Description of the portfolio
   - `data_source::Union{Nothing, String}`: Source of the portfolio data
+  - `uuid::Base.UUID`: Identity of the portfolio
 """
 mutable struct PortfolioMetadata <: IS.InfrastructureSystemsType
     name::Union{Nothing, String}
     description::Union{Nothing, String}
     data_source::Union{Nothing, String}
+    uuid::Base.UUID
 end
+
+PortfolioMetadata(name, description, data_source) =
+    PortfolioMetadata(name, description, data_source, IS.make_uuid())
 
 mutable struct Portfolio <: IS.ComponentContainer
     aggregation::Type{<:Union{PSY.ACBus, PSY.AggregationTopology}}
@@ -155,6 +160,19 @@ get_name(val::Portfolio) = val.metadata.name
 Get the description of the portfolio.
 """
 get_description(val::Portfolio) = val.metadata.description
+
+"""
+Get the UUID of the portfolio.
+"""
+get_portfolio_uuid(val::Portfolio) = val.metadata.uuid
+
+"""
+Set the portfolio UUID.
+"""
+function set_portfolio_uuid!(val::Portfolio, uuid::Base.UUID)
+    val.metadata.uuid = uuid
+    return
+end
 
 """
 Get the investment schedule of the portfolio.
