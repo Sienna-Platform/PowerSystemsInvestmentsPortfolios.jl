@@ -48,6 +48,33 @@ end
     @test get_fixed(round_tripped) == get_fixed(renewable)
 end
 
+@testset "cost curve units in OpenAPI documents" begin
+    # A fuel curve keeps the fuel it is given in
+    for fuel_units in (PSIP.MMBtu, u"GJ")
+        curve =
+            FuelCurve(; value_curve=LinearCurve(9.5), fuel_units=fuel_units, fuel_cost=3.0)
+        round_tripped = PSIP.convert_cost(PSIP.convert_cost_to_openapi(curve))
+        @test IS.get_fuel_units(round_tripped) == fuel_units
+        @test get_proportional_term(get_value_curve(round_tripped)) == 9.5
+        @test IS.get_fuel_cost(round_tripped) == 3.0
+    end
+    # Fuel the document cannot state, and per-unit curves, are rejected
+    litres = FuelCurve(; value_curve=LinearCurve(9.5), fuel_units=u"L", fuel_cost=3.0)
+    @test_throws ErrorException PSIP.convert_cost_to_openapi(litres)
+    for basis in (IS.SU, IS.CU)
+        @test_throws ErrorException PSIP.convert_cost_to_openapi(
+            CostCurve(LinearCurve(1.0), basis),
+        )
+    end
+    po = PSIP.convert_cost_to_openapi(CostCurve(LinearCurve(1.0)))
+    per_unit_po = PSIP.PC.CostCurve(;
+        power_units=PSIP.IC.UnitSystem("COMPONENT_BASE"),
+        value_curve=po.value_curve,
+        vom_cost=po.vom_cost,
+    )
+    @test_throws ErrorException PSIP.convert_cost(per_unit_po)
+end
+
 @testset "financial data conversion round trip" begin
     fd = TechnologyFinancialData(
         capital_recovery_period=20,
@@ -230,8 +257,8 @@ end
     @test isempty(PSIP.get_requirements(back))
     @test PSIP.get_prime_mover_type(back) == PrimeMovers.CT
     @test PSIP.get_fuel(back) == [ThermalFuels.NATURAL_GAS]
-    @test PSIP.get_capacity_limits(back, NU) == (min=0.0, max=500.0)
-    @test PSIP.get_unit_size(back, NU) == 100.0
+    @test PSIP.get_capacity_limits(back, u"NU") == (min=0.0, max=500.0)
+    @test PSIP.get_unit_size(back, u"NU") == 100.0
 end
 
 @testset "abstract type parameters survive the round trip" begin
@@ -276,7 +303,18 @@ end
 @testset "an unregistered reference errors rather than serializing garbage" begin
     refs = PSIP.OpenAPIRefs()
     orphan = PSY.Area(; input_basis=u"CU", name="orphan", base_power=100.0)
-    tech = DemandRequirement{PowerLoad}(;
+    tech = ProjectedDemand{PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
         name="demand",
         power_systems_type="PowerLoad",
         value_of_lost_load=1e5,
@@ -319,7 +357,7 @@ end
 
     back = PSIP.from_openapi(po, refs)
     @test PSIP.get_parameter_type(back) === PSY.EnergyReservoirStorage
-    @test isnothing(PSIP.get_unit_size_charge(back, NU))
+    @test isnothing(PSIP.get_unit_size_charge(back, u"NU"))
     @test PSIP.get_storage_tech(back) == StorageTech.OTHER_CHEM
 end
 

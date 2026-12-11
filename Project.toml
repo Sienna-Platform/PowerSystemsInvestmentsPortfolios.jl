@@ -33,8 +33,13 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 [sources]
 # The OpenAPI model packages are registered (0.5), so only the two Sienna packages still
 # developed on a branch are pinned.
-InfrastructureSystems = {rev = "rh/energy-input-curve", url = "https://github.com/Sienna-Platform/InfrastructureSystems.jl"}
-PowerSystems = {rev = "rh/energy-input-curve", url = "https://github.com/Sienna-Platform/PowerSystems.jl"}
+InfrastructureSystems = {rev = "IS4", url = "https://github.com/Sienna-Platform/InfrastructureSystems.jl"}
+PowerSystems = {rev = "psy6", url = "https://github.com/Sienna-Platform/PowerSystems.jl"}
+# TODO: temporary, until PowerOpenAPIModels jp/investment_refactor (ProjectedDemand) is released
+InfrastructureCoreOpenAPIModels = {path = "../../../Repos/OpenAPI/PowerOpenAPIModels/InfrastructureCoreOpenAPIModels.jl"}
+InfrastructureTimeSeriesOpenAPIModels = {path = "../../../Repos/OpenAPI/PowerOpenAPIModels/InfrastructureTimeSeriesOpenAPIModels.jl"}
+PowerCoreOpenAPIModels = {path = "../../../Repos/OpenAPI/PowerOpenAPIModels/PowerCoreOpenAPIModels.jl"}
+PowerInvestmentsOpenAPIModels = {path = "../../../Repos/OpenAPI/PowerOpenAPIModels/PowerInvestmentsOpenAPIModels.jl"}
 
 [compat]
 DBInterface = "2.6"

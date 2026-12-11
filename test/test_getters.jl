@@ -16,7 +16,7 @@ end
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
     agg_line = get_technology(AggregateTransportTechnology{ACBranch}, p_5bus, "test_branch")
     ac_line = get_technology(NodalACTransportTechnology{ACBranch}, p_5bus, "test")
-    demand_r = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_b")
+    demand_r = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
     demand_s = get_technology(DemandSideTechnology{PowerLoad}, p_5bus, "test_demand")
 
     @test PSIP.get_parameter_type(thermal) == PSY.ThermalStandard
@@ -40,7 +40,7 @@ end
         get_technology(SupplyTechnology{ThermalStandard}, p_5bus, "expensive_thermal")
     renewable = get_technology(SupplyTechnology{RenewableDispatch}, p_5bus, "wind")
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
-    demand = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_b")
+    demand = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
 
     # existing devices are attached to thermal and expensive_thermal
     @test !is_new(thermal)
@@ -57,10 +57,41 @@ end
     renewable = get_technology(SupplyTechnology{RenewableDispatch}, p_5bus, "wind")
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
 
+    # sum of the existing units' maximum active power (their MVA ratings sum to 791.25)
     @test get_existing_capacity_mw(p_5bus, thermal) == 730.0
     # new technology → 0
     @test get_existing_capacity_mw(p_5bus, renewable) == 0.0
     @test get_existing_capacity_mw(p_5bus, storage) == 0.0
+
+    # A demand side technology takes the maximum active power of its existing loads
+    demand_side = get_technology(DemandSideTechnology{PowerLoad}, p_5bus, "test_demand")
+    @test get_existing_capacity_mw(p_5bus, demand_side) == 0.0
+    load = first(get_components(PowerLoad, get_base_system(p_5bus)))
+    PSIP.add_supplemental_attribute!(
+        p_5bus,
+        demand_side,
+        ExistingDevices(; existing_devices=[PSY.get_name(load)]),
+    )
+    @test get_existing_capacity_mw(p_5bus, demand_side) ==
+          PSY.get_max_active_power(load, u"MW")
+end
+
+@testset "Retrofit getters" begin
+    p_5bus = build_portfolio()
+    source = get_technology(SupplyTechnology{ThermalStandard}, p_5bus, "cheap_thermal")
+    retrofit = only(PSIP.get_supplemental_attributes(RetrofitPotential, source))
+
+    # The attribute is shared by the source and its retrofit option
+    @test Set(PSIP.get_name.(get_associated_technologies(p_5bus, retrofit))) ==
+          Set(["cheap_thermal", "expensive_thermal"])
+    @test get_retrofit_efficiency(retrofit) == 0.9
+    # The eligible units are the source's existing units
+    @test get_retrofit_capacity_mw(p_5bus, source, retrofit) == 730.0
+    units = get_eligible_generators(retrofit)
+    PSIP.set_eligible_generators!(retrofit, [units; first(units)])
+    @test_throws r"are repeated" get_retrofit_capacity_mw(p_5bus, source, retrofit)
+    PSIP.set_eligible_generators!(retrofit, ["missing_unit"])
+    @test_throws r"missing_unit" get_retrofit_capacity_mw(p_5bus, source, retrofit)
 end
 
 @testset "get_existing_capacity_mwh" begin
@@ -105,19 +136,149 @@ end
 
 @testset "get_peak_demand_mw" begin
     p_5bus = build_portfolio()
-    demand_b = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_b")
-    demand_s = get_technology(DemandSideTechnology{PowerLoad}, p_5bus, "test_demand")
+    demand_b = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
 
-    # demand_b has no ExistingDevices → warns and returns 0.0
-    @test get_peak_demand_mw(p_5bus, demand_b) == 0.0
-    @test get_peak_demand_mw(p_5bus, demand_s) == 0.0
+    # No ExistingDevices: the demand's own peak demand
+    @test get_peak_demand_mw(p_5bus, demand_b) == 120.0
+end
+
+# Portfolio whose base system has one load per (name, max active power, time series), and a
+# demand mapped to the given load names.
+function peak_demand_portfolio(loads, existing_names)
+    sys = PSY.System(100.0)
+    bus = ACBus(nothing)
+    set_bustype!(bus, ACBusTypes.REF)
+    add_component!(sys, bus)
+    for (name, max_power, time_series) in loads
+        load = PowerLoad(nothing)
+        PSY.set_name!(load, name)
+        PSY.set_bus!(load, bus)
+        add_component!(sys, load)
+        PSY.set_max_active_power!(load, max_power * u"MW")
+        isnothing(time_series) || PSY.add_time_series!(sys, load, time_series)
+    end
+    port = Portfolio(sys)
+    zone = PSY.Area(; input_basis=u"CU", name="zone", base_power=100.0)
+    add_topology!(port, zone)
+    demand = ProjectedDemand{PowerLoad}(;
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
+        name="demand",
+        power_systems_type="PowerLoad",
+        region=PSY.Topology[zone],
+    )
+    add_technology!(port, demand)
+    PSIP.add_supplemental_attribute!(
+        port,
+        demand,
+        ExistingDevices(; existing_devices=existing_names),
+    )
+    return port, demand
+end
+
+@testset "get_peak_demand_mw of existing loads" begin
+    stamps =
+        collect(DateTime("2025-01-01T00:00:00"):Hour(1):DateTime("2025-01-01T02:00:00"))
+    # Profiles in MW, labeled so PowerSystems can convert them
+    profile(values; stamps=stamps) = SingleTimeSeries(
+        "max_active_power",
+        TimeArray(stamps, values);
+        units="MW",
+        quantity_kind="active_power",
+    )
+    offset_loads = [
+        ("load1", 100.0, profile([100.0, 50.0, 20.0])),
+        ("load2", 50.0, profile([10.0, 50.0, 20.0])),
+    ]
+
+    # Coincident peak (110 MW in the first hour), below the sum of the maxima (150 MW)
+    port, demand = peak_demand_portfolio(offset_loads, ["load1", "load2"])
+    @test get_peak_demand_mw(port, demand) ≈ 110.0
+
+    # A load without a profile counts at its maximum in every time step
+    port, demand = peak_demand_portfolio(
+        [offset_loads..., ("load3", 30.0, nothing)],
+        ["load1", "load2", "load3"],
+    )
+    @test (@test_logs (:warn, r"load3") get_peak_demand_mw(port, demand)) ≈ 140.0
+
+    # Profiles must share their time stamps
+    shifted = profile([100.0, 50.0, 20.0]; stamps=stamps .+ Hour(1))
+    port, demand = peak_demand_portfolio(
+        [offset_loads[1], ("load2", 50.0, shifted)],
+        ["load1", "load2"],
+    )
+    @test_throws ErrorException get_peak_demand_mw(port, demand)
+
+    # Every name must be a load of the base system
+    port, demand = peak_demand_portfolio(offset_loads, ["load1", "missing_load"])
+    @test_throws r"missing_load" get_peak_demand_mw(port, demand)
+
+    # Profiles without units labels cannot be read in MW
+    unlabeled = SingleTimeSeries("max_active_power", TimeArray(stamps, [1.0, 0.5, 0.2]))
+    port, demand = peak_demand_portfolio([("load1", 100.0, unlabeled)], ["load1"])
+    @test_throws r"no units labels" get_peak_demand_mw(port, demand)
+
+    # Forecast windows that do not overlap are joined into one profile
+    t0 = DateTime("2025-01-01T00:00:00")
+    forecast(windows) = Deterministic(
+        "max_active_power",
+        windows,
+        Hour(1);
+        units="MW",
+        quantity_kind="active_power",
+    )
+    port, demand = peak_demand_portfolio(
+        [
+            (
+                "load1",
+                100.0,
+                forecast(Dict(t0 => [100.0, 50.0], t0 + Hour(2) => [20.0, 30.0])),
+            ),
+            (
+                "load2",
+                50.0,
+                forecast(Dict(t0 => [10.0, 50.0], t0 + Hour(2) => [20.0, 50.0])),
+            ),
+        ],
+        ["load1", "load2"],
+    )
+    @test get_peak_demand_mw(port, demand) ≈ 110.0
+
+    # Overlapping windows are an error
+    port, demand = peak_demand_portfolio(
+        [(
+            "load1",
+            100.0,
+            forecast(Dict(t0 => [100.0, 50.0], t0 + Hour(1) => [20.0, 30.0])),
+        )],
+        ["load1"],
+    )
+    @test_throws r"overlapping" get_peak_demand_mw(port, demand)
+
+    # A single forecast window does not overlap
+    port, demand = peak_demand_portfolio(
+        [("load1", 100.0, forecast(Dict(t0 => [60.0, 80.0, 30.0])))],
+        ["load1"],
+    )
+    @test get_peak_demand_mw(port, demand) ≈ 80.0
 end
 
 @testset "get_heat_rate / get_energy_input_cost / get_variable_cost" begin
     p_5bus = build_portfolio()
-    # cheap_thermal uses an EnergyInputCurve — heat_rate and energy_input_cost are defined
-    fc_units = (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD)
-    cost_units = (x_unit=u"MW" * u"hr", y_unit=USD)
+    # cheap_thermal uses a FuelCurve — heat_rate and fuel_cost are defined
+    # Operating costs carry their own units: natural units, or a fuel unit for fuel curves
+    fc_units = MMBtu
+    cost_units = u"NU"
     thermal = get_technology(SupplyTechnology{ThermalStandard}, p_5bus, "cheap_thermal")
     @test PSIP.get_heat_rate(thermal, fc_units) isa Float64
     @test PSIP.get_heat_rate(thermal, fc_units) > 0
@@ -134,7 +295,7 @@ end
 @testset "get_variable_cost_charge / get_variable_cost_discharge" begin
     p_5bus = build_portfolio()
 
-    cost_units = (x_unit=u"MW" * u"hr", y_unit=USD)
+    cost_units = u"NU"
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
     @test get_variable_cost_charge(storage, cost_units) isa Float64
     @test get_variable_cost_discharge(storage, cost_units) isa Float64
@@ -146,8 +307,9 @@ end
 @testset "get_fixed_cost / get_fixed_cost_charge / get_fixed_cost_discharge" begin
     p_5bus = build_portfolio()
 
-    fc_units = (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD)
-    cost_units = (x_unit=u"MW" * u"hr", y_unit=USD)
+    # Operating costs carry their own units: natural units, or a fuel unit for fuel curves
+    fc_units = MMBtu
+    cost_units = u"NU"
     thermal = get_technology(SupplyTechnology{ThermalStandard}, p_5bus, "cheap_thermal")
     wind = get_technology(SupplyTechnology{RenewableDispatch}, p_5bus, "wind")
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
@@ -230,16 +392,6 @@ end
     @test_throws ErrorException get_wacc(fd_invalid)
 end
 
-@testset "scale_conforming_load" begin
-    p_5bus = build_portfolio()
-    demand_b = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_b")
-    # demand_b has no ExistingDevices → peak demand is 0, growth_rate is 0 (default)
-    # scale_conforming_load returns peak_demand * (1+growth_rate)^(year-base_year)
-    result = PSIP.scale_conforming_load(demand_b, p_5bus, 2026, 2025)
-    @test result isa Float64
-    @test result == 0.0   # no ExistingDevices → peak demand is 0
-end
-
 @testset "getters edge cases (ExistingDevices branches)" begin
     p_5bus = build_portfolio()
     sys = get_base_system(p_5bus)
@@ -280,7 +432,7 @@ end
         inverter_supply_ratio=1.0,
         capital_costs_inverter=PSIP.CapitalCost(LinearCurve(0.0), 0.0),
         available=true,
-        region=[get_region(PSY.Area, p_5bus, "Zone_1")],
+        region=[get_topology(PSY.Area, p_5bus, "Zone_1")],
         supply_technology=supply_ref,
         storage_technology=storage_ref,
     )
@@ -293,7 +445,7 @@ end
         thermal,
         ExistingDevices(existing_devices=["extra"]),
     )
-    @test get_existing_capacity_mw(p_5bus, thermal) == 0.0   # >1 attr
+    @test get_existing_capacity_mw(p_5bus, thermal) == 0.0
 
     # --- get_existing_capacity_mw: empty ExistingDevices name list -> 0.0 ---
     wind = get_technology(SupplyTechnology{RenewableDispatch}, p_5bus, "wind")
@@ -319,7 +471,7 @@ end
     @test get_existing_capacity_mwh(p_5bus, storage) == 0.0
 
     # --- get_peak_demand_mw: non-new demand with real loads attached -> > 0 ---
-    demand_b = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_b")
+    demand_b = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")
     PSIP.add_supplemental_attribute!(
         p_5bus,
         demand_b,
@@ -328,13 +480,9 @@ end
     peak = get_peak_demand_mw(p_5bus, demand_b)
     @test peak isa Float64
     @test peak > 0.0
-    # scale_conforming_load on a non-new, conforming demand exercises the else branch
-    scaled = PSIP.scale_conforming_load(demand_b, p_5bus, 2030, 2025)
-    @test scaled isa Float64
-    @test scaled ≈ peak   # growth_rate defaults to 0
 
     # --- get_peak_demand_mw: multiple ExistingDevices attributes -> 0.0 ---
-    demand_c = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_c")
+    demand_c = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_c")
     PSIP.add_supplemental_attribute!(
         p_5bus,
         demand_c,
@@ -347,14 +495,12 @@ end
     )
     @test get_peak_demand_mw(p_5bus, demand_c) == 0.0
 
-    # --- get_peak_demand_mw: empty names + NON_CONFORMING scale branch ---
-    demand_d = get_technology(DemandRequirement{PowerLoad}, p_5bus, "demand_d")
+    # --- get_peak_demand_mw: empty names -> 0.0 ---
+    demand_d = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_d")
     PSIP.add_supplemental_attribute!(
         p_5bus,
         demand_d,
         ExistingDevices(existing_devices=String[]),
     )
     @test get_peak_demand_mw(p_5bus, demand_d) == 0.0
-    PSIP.set_conformity!(demand_d, PSY.LoadConformity.NON_CONFORMING)
-    @test PSIP.scale_conforming_load(demand_d, p_5bus, 2030, 2025) == 0.0  # non-conforming path
 end

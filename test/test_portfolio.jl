@@ -27,7 +27,6 @@
     @test isempty(get_technologies(x -> (!PSIP.get_available(x)), SupplyTechnology, p_5bus))
     @test !isempty(get_available_technologies(SupplyTechnology, p_5bus))
 
-    # Get time_series with a name and without.
     renewables = collect(get_technologies(SupplyTechnology{RenewableDispatch}, p_5bus))
     @test !isempty(renewables)
     renewable = renewables[1]
@@ -39,7 +38,6 @@
     )
     @test ts isa SingleTimeSeries
 
-    # Test all versions of get_time_series_[array|timestamps|values]
     values1 = get_time_series_array(renewable, ts)
     values2 = get_time_series_array(
         SingleTimeSeries,
@@ -119,6 +117,14 @@ end
     @test PSIP.get_description(port) == description
 end
 
+@testset "Test portfolio UUID" begin
+    port = Portfolio()
+    @test PSIP.get_portfolio_uuid(port) != PSIP.get_portfolio_uuid(Portfolio())
+    uuid = PSIP.IS.make_uuid()
+    PSIP.set_portfolio_uuid!(port, uuid)
+    @test PSIP.get_portfolio_uuid(port) == uuid
+end
+
 @testset "Test Portfolio constructors and financial accessors" begin
     base_system = PSY.System(100.0)
 
@@ -157,10 +163,8 @@ end
     @test PSIP.is_attached(thermal, port)
     @test PSIP.is_attached(typeof(thermal), thermal_name, port)
 
-    # id-based lookup
     @test PSIP.get_technology(port, IS.get_id(thermal)) === thermal
 
-    # throw_if_not_attached should throw once removed
     PSIP.remove_technology!(port, thermal)
     @test !PSIP.is_attached(typeof(thermal), thermal_name, port)
     @test_throws ArgumentError PSIP.throw_if_not_attached(thermal, port)
@@ -214,10 +218,10 @@ end
     PSIP.add_topology!(port, load_zone)
     PSIP.add_topology!(port, node)
 
-    regions = collect(PSIP.get_regions(PSY.Topology, port))
+    regions = collect(PSIP.get_topologies(PSY.Topology, port))
     @test length(regions) == 3
-    @test PSIP.get_region(PSY.Area, port, "zone_test") === zone
-    @test PSIP.get_region(PSY.ACBus, port, "node_test") === node
+    @test PSIP.get_topology(PSY.Area, port, "zone_test") === zone
+    @test PSIP.get_topology(PSY.ACBus, port, "node_test") === node
 
     req = CarbonTax(name="req_test", available=true)
     PSIP.add_requirement!(port, req)
@@ -268,17 +272,11 @@ end
     attr = first(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp))
     PSIP.remove_supplemental_attribute!(port, t_th_exp, attr)
     @test length(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp)) == 0
-
-    # t_th_exp = get_technology(SupplyTechnology, port, "expensive_thermal")
-    # attr = first(get_supplemental_attributes(RetirementPotential, port))
-    # PSIP.remove_supplemental_attribute!(port, t_th_exp, attr)
-    # @test length(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp)) == 1
 end
 
 @testset "PowerSystems topology types are re-exported" begin
-    # Every `PSY.Topology` type — abstract and concrete — so a user building a portfolio
-    # never needs the `PSY.` prefix. Walked from the type tree rather than listed, so a
-    # topology type PowerSystems adds later fails here until it is re-exported too.
+    # Walked from the type tree rather than listed, so a topology type PowerSystems adds later
+    # fails here until it is re-exported too.
     topology_types(T) =
         vcat([T], [topology_types(S) for S in InteractiveUtils.subtypes(T)]...)
     for T in unique(topology_types(PSY.Topology))

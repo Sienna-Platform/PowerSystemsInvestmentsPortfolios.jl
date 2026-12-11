@@ -4,7 +4,10 @@ module PowerSystemsInvestmentsPortfolios
 
 import InfrastructureSystems
 # TODO: Some of these re-exports may cause name collisions with PowerSystems
+# `get_name` extends InfrastructureSystems' (and so PowerSystems') function, so one `get_name`
+# names technologies, requirements and PowerSystems topology alike
 import InfrastructureSystems:
+    get_name,
     from_json,
     serialize,
     has_time_series,
@@ -77,7 +80,7 @@ export NodalACTransportTechnology
 export AggregateTransportTechnology
 export NodalHVDCTransportTechnology
 export StorageTechnology
-export DemandRequirement
+export ProjectedDemand
 export DemandSideTechnology
 export RetirementPotential
 export RetrofitPotential
@@ -99,7 +102,6 @@ export StorageCapitalCost
 
 export get_name
 export get_description
-export get_regions
 export get_topologies
 export get_topology
 export get_technologies
@@ -120,6 +122,8 @@ export get_discount_rate
 export get_investment_schedule
 export get_base_system
 export set_description!
+export get_portfolio_uuid
+export set_portfolio_uuid!
 export set_name!
 export set_inflation_rate!
 export set_interest_rate!
@@ -135,8 +139,14 @@ export remove_technology!
 export get_subcomponents
 export get_masked_technologies
 export is_masked
-export add_region!
 export add_topology!
+export get_zone_type
+export get_zones
+export get_zone
+export get_nodes
+export get_node
+export get_lines
+export get_model_topologies
 export remove_topology!
 export add_requirement!
 export add_time_series!
@@ -150,11 +160,15 @@ export InOut
 export UpDown
 export from_openapi
 export to_openapi
+export get_associated_technologies
+export InvestmentCost
+export OutageFactors
 
 export show_region_topology_table
 
 export get_existing_capacity_mw
 export get_existing_capacity_mwh
+export get_retrofit_capacity_mw
 export is_new
 export get_heat_rate
 export get_energy_input_cost
@@ -173,16 +187,15 @@ const IS = InfrastructureSystems
 const MU = IS.Mustache
 
 export USD, MMBtu, tonne, Mt, ustrip, uconvert, @u_str
-export POWER, IMPEDANCE, ADMITTANCE, VOLTAGE, CURRENT, INV_TIME, OPS_TIME, ENERGY
-export natural_unit, ConversionUnits, EnergyInputCurveUnits
+export POWER, IMPEDANCE, VOLTAGE, INV_TIME, OPS_TIME, ENERGY
+export natural_unit
 
 export ThermalFuels
 export PrimeMovers
 export StorageTech
 
-# Topology lives in the base `PSY.System` and technologies reference it directly, so the
-# PowerSystems topology types are re-exported: building a portfolio needs no `PSY.` prefix.
-# These are the same bindings PowerSystems exports, so `using` both packages does not clash.
+# Topology lives in the base `PSY.System`, so its types are re-exported; they are the same
+# bindings PowerSystems exports, so `using` both packages does not clash.
 export Topology
 export AggregationTopology
 export Area
@@ -191,9 +204,8 @@ export Arc
 export Bus
 export ACBus
 export DCBus
-# What constructing that topology needs. `input_basis` is a Unitful unit — `u"CU"` (component
-# base) or `u"NU"` (natural units) — and `@u_str` only finds those when the `PerUnit` unit
-# module is bound by name in the calling module, so it is re-exported next to `@u_str`.
+# `@u_str` only finds `u"CU"` / `u"NU"` (for `input_basis`) when the `PerUnit` unit module is
+# bound by name in the calling module.
 export PerUnit
 export ACBusTypes
 # The unit-system markers `to_file`'s `base_system_units` takes. PSIP has no system-base
@@ -220,6 +232,7 @@ include("units/conversions.jl")
 include("units/function_conversions.jl")
 
 include("portfolio.jl")
+include("topology.jl")
 include("openapi/cost_conversion.jl")
 include("openapi/export_cost_conversion.jl")
 include("openapi/sqlite_load.jl")

@@ -1,9 +1,5 @@
-# Round-trip tests for the OpenAPI document serialization (`to_file`/`from_file`).
-#
-# Builds a small-but-complete portfolio exercising every serialized facet — base system,
-# technology + financial_data, policy requirement + membership, supplemental attribute, time
-# series, and investment schedule — writes it to each on-disk form
-# (directory, `.json` document, `.snp` archive), reads it back, and asserts each facet survives.
+# A portfolio with every serialized facet is written to each on-disk form (directory, `.json`
+# document, `.snp` archive) and read back.
 
 function _build_roundtrip_portfolio()
     port = Portfolio(; name="roundtrip_portfolio", description="round-trip case")
@@ -15,11 +11,9 @@ function _build_roundtrip_portfolio()
     PSY.set_bustype!(ref_bus, ACBusTypes.REF)
     PSY.add_component!(base_sys, ref_bus)
 
-    # Topology region referenced by the technology.
     zone = PSY.Area(; input_basis=u"CU", name="zone1", base_power=100.0)
     PSIP.add_topology!(port, zone)
 
-    # One technology, with its own financial data + operation costs.
     gen = SupplyTechnology{ThermalStandard}(;
         name="gen1",
         region=[zone],
@@ -45,26 +39,23 @@ function _build_roundtrip_portfolio()
     )
     PSIP.add_technology!(port, gen)
 
-    # A policy requirement, with membership on the technology (requirements_associations table).
+    # The membership round-trips through the requirements_associations table.
     req = MaximumCapacityRequirements(; name="max_cap", available=true, target_year=2030)
     PSIP.add_requirement!(port, req)
     PSIP.set_requirements!(gen, [req])
 
-    # A supplemental attribute on the technology.
     PSIP.add_supplemental_attribute!(
         port,
         gen,
         ExistingDevices(; existing_devices=["gen1"]),
     )
 
-    # A time series on the technology.
     timestamps =
         collect(DateTime("2024-01-01T00:00:00"):Hour(1):DateTime("2024-01-01T23:00:00"))
     ts =
         SingleTimeSeries(; data=TimeArray(timestamps, collect(1.0:24.0)), name="cap_factor")
     PSIP.add_time_series!(port, gen, ts; features=Dict("year" => "2024", "rep_day" => 1))
 
-    # An investment schedule (model output).
     schedule = InvestmentScheduleResults(
         Dict(
             (Date("2030-01-01"), Date("2034-12-01")) =>
@@ -77,45 +68,38 @@ function _build_roundtrip_portfolio()
 end
 
 function _check_roundtrip_portfolio(port2)
-    # Metadata
     @test PSIP.get_name(port2) == "roundtrip_portfolio"
     @test PSIP.get_description(port2) == "round-trip case"
 
-    # Technology, with its region resolved against the re-read base system
+    # The region is resolved against the re-read base system.
     gen2 = PSIP.get_technology(SupplyTechnology{ThermalStandard}, port2, "gen1")
     @test gen2 !== nothing
     @test only(PSIP.get_region(gen2)) ===
           PSY.get_component(PSY.Area, PSIP.get_base_system(port2), "zone1")
 
-    # Per-technology financial rates
     fd2 = PSIP.get_financial_data(gen2)
     @test PSIP.get_discount_rate(fd2) == 0.07
     @test PSIP.get_inflation_rate(fd2) == 0.03
     @test PSIP.get_interest_rate(fd2) == 0.05
 
-    # Requirement + membership (association-table round trip)
     req2 = PSIP.get_requirement(MaximumCapacityRequirements, port2, "max_cap")
     @test req2 !== nothing
     @test PSIP.has_requirement(gen2, req2)
 
-    # Supplemental attribute
     attrs = collect(IS.get_supplemental_attributes(ExistingDevices, gen2))
     @test length(attrs) == 1
     @test attrs[1].existing_devices == ["gen1"]
 
-    # Time series
     ts_list = collect(IS.get_time_series_multiple(port2))
     @test length(ts_list) == 1
     @test TimeSeries.values(IS.get_data(ts_list[1])) == collect(1.0:24.0)
 
-    # Investment schedule
     sched2 = PSIP.get_investment_schedule(port2)
     @test sched2 !== nothing
     key = (Date("2030-01-01"), Date("2034-12-01"))
     @test haskey(sched2.results, key)
     @test sched2.results[key][(SupplyTechnology{ThermalStandard}, "gen1")] == 123.45
 
-    # Base system
     bsys2 = PSIP.get_base_system(port2)
     @test bsys2 isa PSY.System
     @test any(b -> PSY.get_name(b) == "ref_bus", PSY.get_components(ACBus, bsys2))
@@ -150,10 +134,23 @@ end
         _check_roundtrip_portfolio(PSIP.from_file(archive))
         _check_roundtrip_portfolio(PSIP.from_file(archive; time_series_read_only=true))
 
-        # Writes refuse to overwrite without `force`, and unknown extensions are refused.
         @test_throws IS.DataFormatError PSIP.to_file(port, document)
         @test_throws ErrorException PSIP.to_file(port, joinpath(dir, "case.txt"))
         @test_throws IS.DataFormatError PSIP.from_file(joinpath(dir, "case.txt"))
+    end
+end
+
+@testset "a retrofit attribute shared by two technologies round trips" begin
+    mktempdir() do dir
+        path = joinpath(dir, "retrofit.snp")
+        PSIP.to_file(build_portfolio(), path; force=true)
+        portfolio = PSIP.from_file(path)
+        source =
+            get_technology(SupplyTechnology{ThermalStandard}, portfolio, "cheap_thermal")
+        retrofit = only(PSIP.get_supplemental_attributes(RetrofitPotential, source))
+        @test get_retrofit_efficiency(retrofit) == 0.9
+        @test Set(PSIP.get_name.(get_associated_technologies(portfolio, retrofit))) ==
+              Set(["cheap_thermal", "expensive_thermal"])
     end
 end
 
@@ -234,18 +231,8 @@ end
     end
 end
 
-# ── every struct, with its value variants ──────────────────────────────────────
-#
-# The facet test above proves the plumbing; this one proves the converters. A type that is
-# present but only ever holds default values hides exactly the bugs that matter — an unset
-# nullable field written as a `null` the schema rejects, a populated map passed where the wire
-# wants a wrapper, an attribute id that collides with a topology id — so the fixture below
-# holds every document and supplemental-attribute type *and* the value shapes each can take:
-# nullable fields both set and unset, zero (omitted) and non-zero optional cost curves, every
-# cost container and curve family, per-topology capacity bounds, populated enum- and
-# string-keyed maps, requirement memberships across technology families, and time series on
-# more than one owner type. Each is compared field by field, as its encoded OpenAPI payload,
-# before and after every on-disk form.
+# Tests the converters: a type that only holds defaults hides converter bugs, so the fixture
+# holds every document and attribute type with each value shape it can take.
 
 """
 The 5-bus portfolio, extended with every document type it does not hold and with the value
@@ -266,7 +253,7 @@ function _build_wide_roundtrip_portfolio()
     financial_data = PSIP.get_financial_data(thermal)
     region = PSIP.get_region(thermal)
 
-    # Multi-fuel thermal: EnergyInputCurve cost, multi-stage start-up, populated cofire maps,
+    # Multi-fuel thermal: FuelCurve cost (in GJ), multi-stage start-up, populated cofire maps,
     # per-topology capacity bounds, non-default compounds and enum.
     multifuel = SupplyTechnology{PSY.ThermalStandard}(;
         name="rt_multifuel",
@@ -281,7 +268,7 @@ function _build_wide_roundtrip_portfolio()
         cofire_level_limits=Dict(ThermalFuels.COAL => (min=0.0, max=0.5)),
         capital_costs=PSIP.CapitalCost(LinearCurve(1200.0), 35.0),
         operation_costs=ThermalGenerationCost(;
-            variable_operation_cost=EnergyInputCurve(LinearCurve(9.5), MMBtu, 3.25),
+            variable_operation_cost=FuelCurve(LinearCurve(9.5), u"GJ", 3.25),
             fixed=4.0,
             start_up=(hot=1.0, warm=2.0, cold=3.0),
             shut_down=1.5,
@@ -373,30 +360,41 @@ function _build_wide_roundtrip_portfolio()
             available=true,
             power_systems_type="PowerLoad",
             region=region,
-            technology_efficiency=0.9,
+            capacity_limits=(min=10.0, max=300.0),
+            unit_size=25.0,
+            capital_costs=PSIP.CapitalCost(LinearCurve(900.0), 12.0),
+            operation_costs=PSY.LoadCost(CostCurve(LinearCurve(2.0)), 15.0),
+            min_power=0.2,
+            ramp_limits=(up=1.5, down=2.5),
+            technology_efficiency=50.0,
             price_per_unit=PSY.QuadraticCurve(0.1, 2.0, 0.0),
-            min_power=1.0,
-            peak_demand_mw=75.0,
-            curtailment_cost=PSY.PiecewisePointCurve([(0.0, 0.0), (10.0, 50.0)]),
-            max_demand_curtailment=0.2,
-            max_demand_delay=2.0,
-            max_demand_advance=1.0,
-            demand_energy_efficiency=0.05,
-            shift_variable_cost=LinearCurve(3.0),
+            lifetime=25,
+            financial_data=financial_data,
         ),
     )
     PSIP.add_technology!(
         portfolio,
-        DemandRequirement{PSY.PowerLoad}(;
-            name="rt_demand_requirement",
+        ProjectedDemand{PSY.PowerLoad}(;
+            financial_data=financial_data,
+            name="rt_projected_demand",
             power_systems_type="PowerLoad",
-            new_demand_mw=25.0,
-            new_construction_year=2031,
+            region=region,
+            peak_demand_mw=25.0,
+            construction_year=2031,
             growth_rate=0.02,
             conformity=PSY.LoadConformity.CONFORMING,
+            max_demand_curtailment=0.1,
+            curtailment_cost=PSY.PiecewiseIncrementalCurve(
+                0.0,
+                [0.0, 0.05, 0.1],
+                [200.0, 500.0],
+            ),
             value_of_lost_load=9000.0,
-            unserved_demand_curve=LinearCurve(5000.0),
-            region=region,
+            flexible_fraction=0.3,
+            max_demand_delay=240.0,
+            max_demand_advance=120.0,
+            shift_efficiency=0.92,
+            shift_cost=LinearCurve(4.5),
         ),
     )
 
@@ -427,7 +425,7 @@ function _build_wide_roundtrip_portfolio()
         multifuel,
         RetrofitPotential(;
             eligible_generators=["unit_a", "unit_b"],
-            retrofit_fraction=0.25,
+            retrofit_efficiency=0.85,
             retrofit_cost=PSY.QuadraticCurve(0.01, 5.0, 2.0),
         ),
     )
@@ -473,10 +471,8 @@ function _build_wide_roundtrip_portfolio()
         ),
     )
 
-    # The colocated technology goes last: adding it masks the supply and storage it owns, and
-    # those two carry a supplemental attribute, time series and a requirement membership that
-    # must survive both the masking and the round trip. (Attributes cannot be added to a
-    # technology once it is masked, so they are attached above, before this.)
+    # Added last: it masks the supply and storage it owns, and attributes cannot be added to a
+    # masked technology, so theirs are attached above.
     PSIP.add_technology!(
         portfolio,
         ColocatedSupplyStorageTechnology{PSY.RenewableDispatch}(;

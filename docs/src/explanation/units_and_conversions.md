@@ -21,7 +21,7 @@ for a different unit — the conversion happens on the way *out* (getters) and o
 way *in* (setters):
 
 ```
-                       get_x(component, u"kW")          set_x!(component, val, u"kW")
+                       get_x(component, u"kW")          set_x!(component, val * u"kW")
      stored value  ───────────────────────────▶  kW        kW  ───────────────────────────▶  stored value
      (natural unit)          convert out                            convert in            (natural unit)
 ```
@@ -34,7 +34,7 @@ flexible.
 
 | Physical quantity   | Natural unit (stored) | Example fields                                                             |
 |:------------------- |:--------------------- |:-------------------------------------------------------------------------- |
-| Power               | `u"MW"`               | `unit_size`, `capacity_limits`, `new_demand_mw`, `min_capacity_mw`         |
+| Power               | `u"MW"`               | `unit_size`, `capacity_limits`, `peak_demand_mw`, `min_capacity_mw`        |
 | Energy              | `u"MW*hr"`            | `unit_size_energy`, `capacity_limits_energy`                               |
 | Voltage             | `u"kV"`               | `voltage`                                                                  |
 | Impedance           | `u"Ω"`                | `resistance`, `reactance`                                                  |
@@ -52,47 +52,56 @@ and are plain fields.
 
 ### Natural units for cost curves
 
-Cost fields carry a value along *two* axes (an independent `x` and a dependent `y`), so their
-units are expressed as a `NamedTuple` rather than a single unit. The corresponding
-[`ConversionUnits`](@ref) natural units are:
+Curve-valued fields are a cost in USD as a function of a quantity. Their accessors take the
+unit of that quantity and convert the curve's x-axis (a curve stored in USD/MWh and read in
+`u"kWh"` is in USD/kWh); the cost axis stays in USD. Incremental and average rate curves
+hold their data in USD per x, so it scales accordingly. A tiered `curtailment_cost` (an
+incremental curve whose breakpoints are fractions of demand) only converts its prices. The
+natural units of each curve are:
 
-| Physical quantity | Natural unit                       | Example fields                                                                             |
-|:----------------- |:---------------------------------- |:------------------------------------------------------------------------------------------ |
-| Power cost        | `(x_unit=u"MW", y_unit=USD)`       | `retirement_cost`, `retrofit_cost`                                                         |
-| Energy cost       | `(x_unit=u"MW"*u"hr", y_unit=USD)` | `operation_costs`, `operation_costs_inverter`, `unserved_demand_curve`, `curtailment_cost` |
+| Physical quantity | Natural unit | Example fields                     |
+|:----------------- |:------------ |:---------------------------------- |
+| Power cost        | USD/MW       | `retirement_cost`, `retrofit_cost` |
+| Energy cost       | USD/MWh      | `curtailment_cost`, `shift_cost`   |
+| Product price     | USD/t        | `price_per_unit`                   |
 
-Capital costs are not unit-aware fields: [`CapitalCost`](@ref) and
-[`StorageCapitalCost`](@ref) hold curves that are always in USD/MW (USD/MWh for storage
-energy).
+Capital costs follow the same rules on the fields of [`CapitalCost`](@ref) and
+[`StorageCapitalCost`](@ref) (a technology's `capital_costs` returns the struct): the
+capital cost curves (USD/MW; USD/MWh for storage energy) convert their x-axis, and
+`interconnection_cost` is a USD/MW rate.
 
-Fuel-consumption curves (`EnergyInputCurve`) span three axes and use the
-[`EnergyInputCurveUnits`](@ref) form `(energy_unit=…, energy_input_unit=…, currency_unit=…)`, whose
-natural units are `(energy_unit=u"MW"*u"hr", energy_input_unit=MMBtu, currency_unit=USD)`. An
-`operation_costs` field whose variable cost is an `EnergyInputCurve` takes this form instead of
-`(x_unit, y_unit)`.
+Operating costs (`operation_costs`, `operation_costs_inverter`) are different: their
+`CostCurve`s and `FuelCurve`s carry their own units, as in PowerSystems. Each records the
+basis of its power axis, which must be natural units (a portfolio has no base power, so a
+per-unit curve is an error), and a `FuelCurve` records the fuel it is in (`fuel_units`, such
+as MMBtu or GJ). Their accessors take natural units, which return the cost as stored, or a
+fuel unit, which converts the fuel of any fuel curve; the power and currency axes are not
+converted.
 
 ## The units-aware accessor pattern
 
 For every field `x` that carries a unit, the struct generator emits three accessors:
 
-| Accessor                          | Returns                                                                  |
-|:--------------------------------- |:------------------------------------------------------------------------ |
-| `get_x(component, units)`         | A **bare number** (or `NamedTuple`/curve) in `units`                     |
-| `get_x_unitful(component, units)` | The same value as a `Unitful.Quantity` (unit attached; not exported)     |
-| `set_x!(component, value, units)` | Stores `value` — interpreted as being in `units` — back in natural units |
+| Accessor                          | Returns                                                              |
+|:--------------------------------- |:-------------------------------------------------------------------- |
+| `get_x(component, units)`         | A **bare number** (or `NamedTuple`/curve) in `units`                 |
+| `get_x_unitful(component, units)` | The same value as a `Unitful.Quantity` (unit attached; not exported) |
+| `set_x!(component, value)`        | Stores a units-tagged `value` (e.g. `250.0u"MW"`) in natural units   |
 
-The `units` argument is always required. Pass `NU` (natural units) to read or write a value
-in the unit it is stored in. `get_x` strips the unit so downstream numeric code is
+As in PowerSystems, getters always take a `units` argument (calling one without it is an
+error that says so) and setters take a units-tagged value (a bare number is an error). Pass
+`u"NU"` to read a value in the unit it is stored in. Curve-valued fields are set
+in natural units, without a tag. `get_x` strips the unit so downstream numeric code is
 unaffected; `get_x_unitful` keeps the `Unitful.Quantity` when you want to carry the unit
 along or convert further.
 
 ```julia
 get_unit_size(supply, u"MW")          # 100.0            :: Float64
 get_unit_size(supply, u"kW")          # 100000.0         :: Float64
-get_unit_size(supply, NU)             # 100.0            :: Float64
+get_unit_size(supply, u"NU")             # 100.0            :: Float64
 PSIP.get_unit_size_unitful(supply, u"MW")  # 100.0 MW    :: Unitful.Quantity
 
-set_unit_size!(supply, 250_000.0, u"kW")   # interprets 250000 kW, stores 250.0 MW
+set_unit_size!(supply, 250_000.0u"kW")     # stores 250.0 MW
 get_unit_size(supply, u"MW")               # 250.0
 ```
 
@@ -100,7 +109,7 @@ get_unit_size(supply, u"MW")               # 250.0
     
     Reading a field with plain property access (`supply.unit_size`) always returns
     the raw value in its **natural unit** — no conversion is applied. Prefer the
-    `get_x(component, NU)` accessor, which does the same without reaching into the struct.
+    `get_x(component, u"NU")` accessor, which does the same without reaching into the struct.
 
 ## Specifying units
 
@@ -143,9 +152,9 @@ promote and convert correctly.
 ## Unit categories and `natural_unit`
 
 Internally, each unit token used by a field (for example `:mw`, `:usd_per_mwh`,
-`:t_per_mmbtu`) maps to a **`UnitCategory`** — a small singleton type that names a
+`:mt_per_mwh`) maps to a **`UnitCategory`** — a small singleton type that names a
 physical quantity. The exported physical categories are `POWER`, `ENERGY`,
-`VOLTAGE`, `IMPEDANCE`, `ADMITTANCE`, `CURRENT`, `OPS_TIME`, and `INV_TIME` (see the
+`VOLTAGE`, `IMPEDANCE`, `OPS_TIME`, and `INV_TIME` (see the
 [Public API Reference](@ref) for their docstrings). Duration fields in minutes use the
 internal `MINUTE_TIME` category.
 
@@ -172,15 +181,12 @@ When you call an accessor, the request passes through three layers:
     It dispatches on the value type:
     
       + scalars go straight to `convert_units` (a thin wrapper over `Unitful.uconvert`);
-      + compound fields (`MinMax`, `UpDown`, `InOut`, start-up stages) convert each
-        component;
-      + `FunctionData`, `ValueCurve`, `CostCurve`, `EnergyInputCurve`, and `OperationalCost`
-        structures convert each of their coefficients along the correct axis, so a
-        whole cost curve can be re-expressed in new units in one call.
-
-This means a single getter call can convert an entire nested cost structure — for
-example turning a `ThermalGenerationCost` from USD/MWh into USD/kWh — while
-preserving its shape.
+      + compound fields (`MinMax`, `UpDown`, and per-topology `Dict`s of them) convert
+        each component;
+      + value curves rescale their x-axis (`scale_axes`), and operating costs return as
+        stored or with their fuel converted (`cost_in_units`).
+    
+    Setters take units-tagged values, which `set_value` converts to natural units.
 
 !!! note
     
@@ -193,5 +199,3 @@ preserving its shape.
 
   - [How to work with units](@ref)
   - [`natural_unit`](@ref)
-  - [`ConversionUnits`](@ref)
-  - [`EnergyInputCurveUnits`](@ref)
