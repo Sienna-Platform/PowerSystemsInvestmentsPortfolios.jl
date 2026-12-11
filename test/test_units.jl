@@ -357,6 +357,7 @@ end
     fuel_curve = EnergyInputCurve(;
         value_curve=io,
         energy_input_units=u"GJ",
+        energy_input_cost_units=USD / u"GJ",
         energy_input_cost=4.0,
         startup_energy_input_offtake=LinearCurve(2.0),
         vom_cost=LinearCurve(1.0),
@@ -376,6 +377,24 @@ end
     @test get_value_curve(curve).function_data.proportional_term ≈ 10.0 * gj
     @test get_value_curve(curve).function_data.constant_term ≈ 2.0 * gj
     @test IS.get_energy_input_cost(curve) ≈ 4.0 / gj
+    @test IS.get_energy_input_cost_units(curve) == USD / MMBtu
+    # A price given in another unit is restated in USD per the new unit.
+    per_mmbtu = EnergyInputCurve(;
+        value_curve=io,
+        energy_input_units=u"GJ",
+        energy_input_cost=4.0,
+        energy_input_cost_units=USD / MMBtu,
+    )
+    @test IS.get_energy_input_cost(PSIP.convert_fuel_units(per_mmbtu, MMBtu)) ≈ 4.0
+    heat = EnergyInputCurve(;
+        value_curve=io,
+        energy_input_units=u"GJ",
+        energy_input_cost=4.0,
+        energy_input_cost_units=USD / u"GJ",
+        energy_input_type=IS.EnergyInputType.HEAT,
+    )
+    @test IS.get_energy_input_type(PSIP.convert_fuel_units(heat, MMBtu)) ==
+          IS.EnergyInputType.HEAT
     @test get_proportional_term(IS.get_startup_energy_input_offtake(curve)) ≈ 2.0 * gj
     @test get_vom_cost(curve) == LinearCurve(1.0)
     @test converted.fixed == 100.0

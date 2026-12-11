@@ -384,6 +384,7 @@ function parse_thermal_cost(ops_cost::Dict{String, Any})
         fixed=ops_cost["fixed"],
         variable_operation_cost=EnergyInputCurve(;
             energy_input_units=MMBtu,
+            energy_input_cost_units=USD / MMBtu,
             energy_input_cost=variable_dict["fuel_cost"],
             value_curve=IncrementalCurve(
                 PiecewiseStepData(
@@ -1488,6 +1489,7 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
                         heat_rate,
                         MMBtu,
                         cost_data["fuel_price"],
+                        USD / MMBtu,
                         LinearCurve(0.0),
                         LinearCurve(cost_data["vom"]),
                     ),
@@ -1532,6 +1534,7 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
                         IS.NaturalUnit(),
                         MMBtu,
                         get_energy_input_cost(tech, units),
+                        USD / MMBtu,
                         IS.get_startup_energy_input_offtake(
                             get_variable_operation_cost(ops),
                         ),

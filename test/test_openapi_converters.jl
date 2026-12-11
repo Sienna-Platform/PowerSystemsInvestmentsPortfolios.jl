@@ -54,6 +54,7 @@ end
         curve = EnergyInputCurve(;
             value_curve=LinearCurve(9.5),
             energy_input_units=fuel_units,
+            energy_input_cost_units=USD / fuel_units,
             energy_input_cost=3.0,
         )
         round_tripped = PSIP.convert_cost(PSIP.convert_cost_to_openapi(curve))
@@ -65,6 +66,7 @@ end
     litres = EnergyInputCurve(;
         value_curve=LinearCurve(9.5),
         energy_input_units=u"L",
+        energy_input_cost_units=USD / u"L",
         energy_input_cost=3.0,
     )
     @test_throws ErrorException PSIP.convert_cost_to_openapi(litres)

@@ -131,18 +131,22 @@ function convert_fuel_units(curve::IS.EnergyInputCurve, units::Unitful.Units)
             ),
         )
     end
-    # Fuel scales with the fuel unit; the power and energy axes do not change
+    # Fuel scales with the fuel unit; the power and energy axes do not change. The price is
+    # restated in USD per the new unit, whatever unit it was given in.
     ky = Unitful.ustrip(Unitful.uconvert(units, 1.0 * from))
+    price = IS.get_energy_input_cost(curve) * IS.get_energy_input_cost_units(curve)
     return EnergyInputCurve(;
         value_curve=scale_axes(get_value_curve(curve), 1.0, ky),
         energy_input_units=units,
-        energy_input_cost=IS.get_energy_input_cost(curve) / ky,
+        energy_input_cost=Unitful.ustrip(Unitful.uconvert(USD / units, price)),
+        energy_input_cost_units=USD / units,
         startup_energy_input_offtake=scale_axes(
             IS.get_startup_energy_input_offtake(curve),
             1.0,
             ky,
         ),
         vom_cost=IS.get_vom_cost(curve),
+        energy_input_type=IS.get_energy_input_type(curve),
     )
 end
 

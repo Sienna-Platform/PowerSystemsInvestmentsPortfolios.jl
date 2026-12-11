@@ -136,6 +136,7 @@ function build_portfolio()
                 LinearCurve(cheap_th_var_cost),
                 MMBtu,
                 1.12,
+                USD / MMBtu,
             ),
             fixed=0.0,
             start_up=0.0,

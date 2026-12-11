@@ -270,6 +270,18 @@ function _fuel_units(f::PC.EnergyInputCurve)
     )
 end
 
+# The price is USD per one wire energy unit; the wire names only that unit.
+function _fuel_price_units(f::PC.EnergyInputCurve)
+    units = f.energy_input_cost_units.value
+    haskey(WIRE_FUEL_UNITS, units) && return USD / WIRE_FUEL_UNITS[units]
+    throw(
+        ArgumentError(
+            "convert_cost: EnergyInputCurve.energy_input_cost_units is $units; expected one of " *
+            "$(join(sort!(collect(keys(WIRE_FUEL_UNITS))), ", "))",
+        ),
+    )
+end
+
 function convert_cost(f::PC.EnergyInputCurve)
     return EnergyInputCurve(;
         value_curve=convert_value_curve(
@@ -277,6 +289,7 @@ function convert_cost(f::PC.EnergyInputCurve)
         ),
         power_units=_power_units_marker(f.power_units),
         energy_input_units=_fuel_units(f),
+        energy_input_cost_units=_fuel_price_units(f),
         energy_input_cost=convert_cost(
             _require(f.energy_input_cost, "EnergyInputCurve.energy_input_cost"),
         ),
