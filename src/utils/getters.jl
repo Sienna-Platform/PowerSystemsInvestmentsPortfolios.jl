@@ -77,11 +77,12 @@ function get_existing_capacity_mw(
         end
 
         comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
-
-        # Check if any of the components returned nothing
-        filtered_comp = filter(x -> !isnothing(x), comp)
-        if length(filtered_comp) != length(gen_names)
-            @error "Not all names in ExistingDevices matched generators in the base system"
+        missing_names = gen_names[isnothing.(comp)]
+        if !isempty(missing_names)
+            error(
+                "ExistingDevices of $(get_name(t)) lists $(join(missing_names, ", ")), which " *
+                "are not $(get_parameter_type(t)) components of the base system",
+            )
         end
 
         return sum(_existing_capacity_mw(c) for c in comp)
@@ -103,7 +104,7 @@ _existing_capacity_mw(device::PSY.Device) = PSY.get_rating(device, u"MW")
 """
 Capacity (MW) of the existing units of a source technology that a RetrofitPotential lists as
 eligible for retrofit: their maximum active power, as [`get_existing_capacity_mw`](@ref) counts
-them. Errors if a listed unit isn't in the base system.
+them. Errors if a listed unit is repeated or isn't in the base system.
 
 # Arguments
 
@@ -117,6 +118,10 @@ function get_retrofit_capacity_mw(
     attribute::RetrofitPotential,
 )
     names = get_eligible_generators(attribute)
+    repeated = unique(filter(n -> count(==(n), names) > 1, names))
+    if !isempty(repeated)
+        error("Retrofit units $(join(repeated, ", ")) of $(get_name(source)) are repeated")
+    end
     units = PSY.get_component.(get_parameter_type(source), Ref(get_base_system(p)), names)
     missing_units = names[isnothing.(units)]
     if !isempty(missing_units)
@@ -167,7 +172,8 @@ Calculates the peak demand (in MW) associated with a given Technology in the Por
 A technology with an ExistingDevices supplemental attribute takes its peak demand from the
 existing loads it lists in the base system: the maximum over time of their summed
 `"max_active_power"` profiles, read in MW. The profiles must carry units labels, so
-PowerSystems converts them from the units they are stored in. A load without a
+PowerSystems converts them from the units they are stored in. The loads do not peak at the
+same time, so this is at most the sum of their maximum active power. A load without a
 `"max_active_power"` time series counts at its maximum active power in every time step. A technology without ExistingDevices returns its `peak_demand_mw`.
 
 # Arguments
@@ -246,7 +252,7 @@ function _load_profile(load)
         )
     end
     forecast = IS.get_time_series(PSY.Deterministic, load, LOAD_PROFILE_NAME)
-    if IS.get_interval(forecast) < IS.get_horizon(forecast)
+    if IS.get_count(forecast) > 1 && IS.get_interval(forecast) < IS.get_horizon(forecast)
         error(
             "The \"$(LOAD_PROFILE_NAME)\" forecast of $(PSY.get_name(load)) has " *
             "overlapping windows, so it cannot be used as a load profile",

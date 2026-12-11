@@ -87,6 +87,9 @@ end
     @test get_retrofit_efficiency(retrofit) == 0.9
     # The eligible units are the source's existing units
     @test get_retrofit_capacity_mw(p_5bus, source, retrofit) == 730.0
+    units = get_eligible_generators(retrofit)
+    PSIP.set_eligible_generators!(retrofit, [units; first(units)])
+    @test_throws r"are repeated" get_retrofit_capacity_mw(p_5bus, source, retrofit)
     PSIP.set_eligible_generators!(retrofit, ["missing_unit"])
     @test_throws r"missing_unit" get_retrofit_capacity_mw(p_5bus, source, retrofit)
 end
@@ -261,6 +264,13 @@ end
         ["load1"],
     )
     @test_throws r"overlapping" get_peak_demand_mw(port, demand)
+
+    # A single forecast window does not overlap
+    port, demand = peak_demand_portfolio(
+        [("load1", 100.0, forecast(Dict(t0 => [60.0, 80.0, 30.0])))],
+        ["load1"],
+    )
+    @test get_peak_demand_mw(port, demand) ≈ 80.0
 end
 
 @testset "get_heat_rate / get_fuel_cost / get_variable_cost" begin

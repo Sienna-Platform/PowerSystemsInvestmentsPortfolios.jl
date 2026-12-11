@@ -185,6 +185,16 @@ function validate_technology(technology::SupplyTechnology)
         get_min_generation_fraction(technology),
         "Supply minimum generation fraction",
     )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).forced,
+        "Forced outage derating",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).planned,
+        "Planned outage derating",
+    )
     return is_valid
 end
 
@@ -246,6 +256,86 @@ function validate_technology(technology::AggregateTransportTechnology)
         technology,
         get_line_loss(technology),
         "Aggregate transport line loss",
+    )
+    return is_valid
+end
+
+function validate_technology(technology::ProjectedDemand)
+    is_valid = _validate_nonnegative_value(
+        technology,
+        get_peak_demand_mw(technology, u"NU"),
+        "Peak demand",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_max_demand_curtailment(technology),
+        "Demand curtailment",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_flexible_fraction(technology),
+        "Demand flexibility",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_shift_efficiency(technology),
+        "Demand shifting efficiency";
+        strictly_positive=true,
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_max_demand_delay(technology, u"NU"),
+        "Maximum demand delay",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_max_demand_advance(technology, u"NU"),
+        "Maximum demand advance",
+    )
+    is_valid &= _validate_positive_value(
+        technology,
+        get_value_of_lost_load(technology, u"NU"),
+        "Demand value of lost load",
+    )
+    return is_valid
+end
+
+function validate_technology(technology::DemandSideTechnology)
+    is_valid = _validate_positive_value(
+        technology,
+        get_lifetime(technology, u"NU"),
+        "Demand side technology lifetime",
+    )
+    is_valid &= _validate_positive_value(
+        technology,
+        get_technology_efficiency(technology),
+        "Demand side technology efficiency",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_min_power(technology),
+        "Demand side technology minimum power",
+    )
+    ramp_limits = get_ramp_limits(technology, u"NU")
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        ramp_limits.up,
+        "Demand side technology ramp up limit",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        ramp_limits.down,
+        "Demand side technology ramp down limit",
+    )
+    is_valid &= _validate_nonnegative_limits(
+        technology,
+        get_capacity_limits(technology, u"NU"),
+        "Demand side technology capacity limits",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_unit_size(technology, u"NU"),
+        "Demand side technology unit size",
     )
     return is_valid
 end

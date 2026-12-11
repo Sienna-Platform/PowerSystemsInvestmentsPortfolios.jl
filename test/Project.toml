@@ -43,4 +43,4 @@ PowerCoreOpenAPIModels = {path = "../../../../Repos/OpenAPI/PowerOpenAPIModels/P
 PowerInvestmentsOpenAPIModels = {path = "../../../../Repos/OpenAPI/PowerOpenAPIModels/PowerInvestmentsOpenAPIModels.jl"}
 
 [compat]
-julia = "^1.10"
+julia = "^1.11"

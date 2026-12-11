@@ -83,7 +83,7 @@
         region=[area_a],
     )
     supply_req = Requirement[req_a, req_b]
-    supply_capital = PSIP.CapitalCost(LinearCurve(22.0), 0.0)
+    supply_capital = PSIP.CapitalCost(LinearCurve(22.0), 1.0)
     supply_cofire_start = Dict(
         ThermalFuels.COAL => (min=0.2, max=0.6),
         ThermalFuels.OTHER => (min=0.1, max=0.5),
@@ -98,7 +98,7 @@
 
     # SupplyTechnology: all fields
     PSIP.set_requirements!(supply, supply_req)
-    PSIP.set_outage_factor!(supply, (planned=0.93, forced=0.0))
+    PSIP.set_outage_factor!(supply, (planned=0.05, forced=0.05))
     PSIP.set_prime_mover_type!(supply, PrimeMovers.OT)
     PSIP.set_capital_costs!(supply, supply_capital)
     PSIP.set_lifetime!(supply, 35u"yr")
@@ -122,7 +122,7 @@
     PSIP.set_capacity_limits!(supply, (min=5.0u"MW", max=600.0u"MW"))
 
     @test PSIP.get_requirements(supply) === supply_req
-    @test PSIP.get_outage_factor(supply) == (planned=0.93, forced=0.0)
+    @test PSIP.get_outage_factor(supply) == (planned=0.05, forced=0.05)
     @test PSIP.get_prime_mover_type(supply) == PrimeMovers.OT
     @test PSIP.get_capital_costs(supply) === supply_capital
     @test PSIP.get_lifetime(supply, u"NU") == 35

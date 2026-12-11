@@ -157,6 +157,20 @@ end
     end
 end
 
+@testset "a retrofit attribute shared by two technologies round trips" begin
+    mktempdir() do dir
+        path = joinpath(dir, "retrofit.snp")
+        PSIP.to_file(build_portfolio(), path; force=true)
+        portfolio = PSIP.from_file(path)
+        source =
+            get_technology(SupplyTechnology{ThermalStandard}, portfolio, "cheap_thermal")
+        retrofit = only(PSIP.get_supplemental_attributes(RetrofitPotential, source))
+        @test get_retrofit_efficiency(retrofit) == 0.9
+        @test Set(PSIP.get_name.(get_associated_technologies(portfolio, retrofit))) ==
+              Set(["cheap_thermal", "expensive_thermal"])
+    end
+end
+
 @testset "documents are stamped with, and checked against, the schema version" begin
     port = _build_roundtrip_portfolio()
     mktempdir() do dir
