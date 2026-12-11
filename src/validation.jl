@@ -97,21 +97,21 @@ function _validate_storage_fields(technology::StorageTechnology)
 
     is_valid &= _validate_nonnegative_limits(
         technology,
-        get_duration_limits(technology, IS.NU),
+        get_duration_limits(technology, u"NU"),
         "Storage duration limits",
     )
     is_valid &= _validate_nonnegative_limits(
         technology,
-        get_capacity_limits_energy(technology, IS.NU),
+        get_capacity_limits_energy(technology, u"NU"),
         "Storage energy capacity limits",
     )
     is_valid &= _validate_nonnegative_limits(
         technology,
-        get_capacity_limits_discharge(technology, IS.NU),
+        get_capacity_limits_discharge(technology, u"NU"),
         "Storage discharge capacity limits",
     )
 
-    charge_capacity_limits = get_capacity_limits_charge(technology, IS.NU)
+    charge_capacity_limits = get_capacity_limits_charge(technology, u"NU")
     if !isnothing(charge_capacity_limits)
         is_valid &= _validate_nonnegative_limits(
             technology,
@@ -122,16 +122,16 @@ function _validate_storage_fields(technology::StorageTechnology)
 
     is_valid &= _validate_nonnegative_value(
         technology,
-        get_unit_size_energy(technology, IS.NU),
+        get_unit_size_energy(technology, u"NU"),
         "Storage energy unit size",
     )
     is_valid &= _validate_nonnegative_value(
         technology,
-        get_unit_size_discharge(technology, IS.NU),
+        get_unit_size_discharge(technology, u"NU"),
         "Storage discharge unit size",
     )
 
-    charge_unit_size = get_unit_size_charge(technology, IS.NU)
+    charge_unit_size = get_unit_size_charge(technology, u"NU")
     if !isnothing(charge_unit_size)
         is_valid &= _validate_nonnegative_value(
             technology,
@@ -167,17 +167,17 @@ end
 function validate_technology(technology::SupplyTechnology)
     is_valid = _validate_positive_value(
         technology,
-        get_lifetime(technology, IS.NU),
+        get_lifetime(technology, u"NU"),
         "Technology lifetime",
     )
     is_valid &= _validate_nonnegative_limits(
         technology,
-        get_capacity_limits(technology, IS.NU),
+        get_capacity_limits(technology, u"NU"),
         "Supply capacity limits",
     )
     is_valid &= _validate_nonnegative_value(
         technology,
-        get_unit_size(technology, IS.NU),
+        get_unit_size(technology, u"NU"),
         "Supply unit size",
     )
     is_valid &= _validate_fraction(
@@ -185,13 +185,23 @@ function validate_technology(technology::SupplyTechnology)
         get_min_generation_fraction(technology),
         "Supply minimum generation fraction",
     )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).forced,
+        "Forced outage derating",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).planned,
+        "Planned outage derating",
+    )
     return is_valid
 end
 
 function validate_technology(technology::StorageTechnology)
     is_valid = _validate_positive_value(
         technology,
-        get_lifetime(technology, IS.NU),
+        get_lifetime(technology, u"NU"),
         "Technology lifetime",
     )
     is_valid &= _validate_storage_fields(technology)
@@ -199,12 +209,9 @@ function validate_technology(technology::StorageTechnology)
 end
 
 function validate_technology(technology::ColocatedSupplyStorageTechnology)
-    # The supply and storage portions are separate portfolio components referenced by this
-    # composite; validate the shared inverter that couples them to the grid here, and reuse
-    # each referenced technology's own rules for its portion.
     is_valid = _validate_nonnegative_limits(
         technology,
-        get_inverter_capacity_limits(technology, IS.NU),
+        get_inverter_capacity_limits(technology, u"NU"),
         "Colocated inverter capacity limits",
     )
     is_valid &= _validate_fraction(
@@ -226,12 +233,12 @@ end
 function _validate_transmission_fields(technology::TransmissionTechnology)
     is_valid = _validate_nonnegative_limits(
         technology,
-        get_capacity_limits(technology, IS.NU),
+        get_capacity_limits(technology, u"NU"),
         "Transport capacity limits",
     )
     is_valid &= _validate_positive_value(
         technology,
-        get_unit_size(technology, IS.NU),
+        get_unit_size(technology, u"NU"),
         "Transport unit size",
     )
     return is_valid
@@ -250,7 +257,105 @@ function validate_technology(technology::AggregateTransportTechnology)
     return is_valid
 end
 
-IS.validate_struct(technology::Technology) = validate_technology(technology)
+function validate_technology(technology::ProjectedDemand)
+    is_valid = _validate_nonnegative_value(
+        technology,
+        get_peak_demand_mw(technology, u"NU"),
+        "Peak demand",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_max_demand_curtailment(technology),
+        "Demand curtailment",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_flexible_fraction(technology),
+        "Demand flexibility",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_shift_efficiency(technology),
+        "Demand shifting efficiency";
+        strictly_positive=true,
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_max_demand_delay(technology, u"NU"),
+        "Maximum demand delay",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_max_demand_advance(technology, u"NU"),
+        "Maximum demand advance",
+    )
+    is_valid &= _validate_positive_value(
+        technology,
+        get_value_of_lost_load(technology, u"NU"),
+        "Demand value of lost load",
+    )
+    return is_valid
+end
+
+function validate_technology(technology::DemandSideTechnology)
+    is_valid = _validate_positive_value(
+        technology,
+        get_lifetime(technology, u"NU"),
+        "Demand side technology lifetime",
+    )
+    is_valid &= _validate_positive_value(
+        technology,
+        get_technology_efficiency(technology),
+        "Demand side technology efficiency",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_min_power(technology),
+        "Demand side technology minimum power",
+    )
+    ramp_limits = get_ramp_limits(technology, u"NU")
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        ramp_limits.up,
+        "Demand side technology ramp up limit",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        ramp_limits.down,
+        "Demand side technology ramp down limit",
+    )
+    is_valid &= _validate_nonnegative_limits(
+        technology,
+        get_capacity_limits(technology, u"NU"),
+        "Demand side technology capacity limits",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_unit_size(technology, u"NU"),
+        "Demand side technology unit size",
+    )
+    return is_valid
+end
+
+# A portfolio has no base power, so every cost curve of a technology must be in natural units
+function _validate_natural_cost_units(technology::Technology)
+    is_valid = true
+    for field in fieldnames(typeof(technology))
+        cost = getfield(technology, field)
+        if cost isa UnitsCarryingCost && !has_natural_power_units(cost)
+            @error(
+                "Cost curves must be in natural units; a portfolio has no base power",
+                technology = get_name(technology),
+                field = field,
+            )
+            is_valid = false
+        end
+    end
+    return is_valid
+end
+
+IS.validate_struct(technology::Technology) =
+    validate_technology(technology) & _validate_natural_cost_units(technology)
 
 """
 Validate a technology using data from the portfolio.
@@ -264,7 +369,7 @@ validate_technology_with_portfolio(::Technology, ::Portfolio) = true
 
 function _validate_unique_region_id(region::PSY.Topology, portfolio::Portfolio)
     region_id = get_id(region)
-    for stored_region in get_regions(PSY.Topology, portfolio)
+    for stored_region in get_topologies(PSY.Topology, portfolio)
         if get_id(stored_region) == region_id
             @error(
                 "Region ID is already attached to the portfolio",

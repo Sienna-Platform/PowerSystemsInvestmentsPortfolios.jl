@@ -18,17 +18,18 @@ zone = Zone(; name="West", id=1)
 add_region!(portfolio, zone)
 
 # After
-zone = Area(; name="West", input_basis=u"NU")   # or LoadZone; ACBus for nodal models
+zone = Area("West")   # the portfolio's aggregation type, Area by default
 add_topology!(portfolio, zone)
+add_topology!(portfolio, ACBus("bus1"; zone=zone, reference=true))
 ```
 
   - `region` fields are `Vector{PSY.Topology}`.
   - `AggregateTransportTechnology` endpoints are `PSY.AggregationTopology`;
     `NodalACTransportTechnology` and `NodalHVDCTransportTechnology` endpoints are `PSY.Bus`.
   - Topology must be added before a technology that references it.
-  - `add_region!`, `get_regions`, and `get_region` remain as aliases.
+  - `add_region!` and `get_regions` are removed; use [`add_topology!`](@ref) to add zones and nodes, and [`get_zones`](@ref) / [`get_nodes`](@ref) (or [`get_topologies`](@ref) for other topology) to read them.
 
-See [Define Regions and Topology](@ref).
+See [Define Zones and Nodes](@ref).
 
 ## The `id` field is removed
 
@@ -55,20 +56,20 @@ The co-located inverter cost, `capital_costs_inverter`, is also a `CapitalCost`.
 
 ## Changed field types and units
 
-| Field                                                         | Change                                                         |
-|:------------------------------------------------------------- |:-------------------------------------------------------------- |
-| `SupplyTechnology.outage_factor`                              | Now `(planned=..., forced=...)`, not a single number           |
-| `SupplyTechnology.time_limits`                                | Minutes, not hours                                             |
-| `StorageTechnology.duration_limits`                           | Minutes, not hours                                             |
-| `DemandSideTechnology.max_demand_delay`, `max_demand_advance` | Minutes                                                        |
-| `CarbonCaps.max_tons_mwh`                                     | Mt/MWh, not tCO₂/MWh                                           |
-| `capacity_limits` (supply, storage)                           | May also be a `Dict{PSY.Topology, MinMax}` for several regions |
-| `RetirementPotential`                                         | New required field `retirement_cost` (USD/MW)                  |
-| `RetrofitPotential`                                           | New fields `retrofit_fraction` and `retrofit_cost` (USD/MW)    |
+| Field                                                    | Change                                                         |
+|:-------------------------------------------------------- |:-------------------------------------------------------------- |
+| `SupplyTechnology.outage_factor`                         | Now `(planned=..., forced=...)`, not a single number           |
+| `SupplyTechnology.time_limits`                           | Minutes, not hours                                             |
+| `StorageTechnology.duration_limits`                      | Minutes, not hours                                             |
+| `ProjectedDemand.max_demand_delay`, `max_demand_advance` | Minutes                                                        |
+| `CarbonCaps.max_tons_mwh`                                | Mt/MWh, not tCO₂/MWh                                           |
+| `capacity_limits` (supply, storage)                      | May also be a `Dict{PSY.Topology, MinMax}` for several regions |
+| `RetirementPotential`                                    | New required field `retirement_cost` (USD/MW)                  |
+| `RetrofitPotential`                                      | New fields `retrofit_efficiency` and `retrofit_cost` (USD/MW)  |
 
 `AggregateRetirementPotential` and `AggregateRetrofitPotential` are removed.
 
-Unit-aware getters require a units argument: use `get_capacity_limits(tech, NU)` for the
+Unit-aware getters require a units argument: use `get_capacity_limits(tech, u"NU")` for the
 natural-unit value.
 
 ## Time series features

@@ -1,397 +1,151 @@
 #######################################################
-# Unit-aware methods for converting units for FunctionData, ValueCurves, 
-# ProductionVariableCostCurve, and OperationalCosts.
-# Convert the data from units `from` to units `to`.
-# Current design is intended to support the following function types:
-# - Cost (USD) as a function of power output and/or installed capacity (MW)
-# - Fuel consumption (MMBtu) as a function of energy production (MWh)
-# - Fuel cost (USD) as a function of fuel consumption (MMBtu)
+# Unit conversions of curve-valued fields. A value curve is a cost (USD) as a function of a
+# quantity (energy, capacity, product), so converting one only changes its x-axis:
+# `curtailment_cost` stored in USD/MWh and read in `u"kWh"` is in USD/kWh. The y-axis stays
+# in USD. Operating costs (cost and fuel curves and their containers) carry their own units
+# and are handled at the end.
 #######################################################
 
-# A `Val(:conversion_unit)` symbol maps to exactly one category (one Julia
-# method per `Val` type), but some fields share a physical unit with a
-# scalar field while being ValueCurve-typed (e.g. DemandSideTechnology's
-# price_per_unit is USD/t, the same unit as CarbonTax's scalar
-# tax_dollars_per_ton). Rather than mint a second `:usd_per_t`-shaped symbol
-# purely to satisfy the curve machinery's (x_unit, y_unit) pair shape, bridge
-# a bare currency-per-x rate into that pair: y_unit is always USD for these
-# cost categories, so x_unit = USD / rate is recovered exactly, dimensionally.
-function _natural_unit_conversions(
-    base,
-    v::PSY.ValueCurve,
-    from::Unitful.Units,
-    to::Unitful.Units,
+# ---- Scaling a curve's axes ----
+# `kx` and `ky` are the new units per old unit on each axis (x' = kx x, y' = ky y).
+
+scale_axes(fd::LinearFunctionData, kx, ky) =
+    LinearFunctionData(get_proportional_term(fd) * ky / kx, get_constant_term(fd) * ky)
+
+scale_axes(fd::QuadraticFunctionData, kx, ky) = QuadraticFunctionData(
+    get_quadratic_term(fd) * ky / kx^2,
+    get_proportional_term(fd) * ky / kx,
+    get_constant_term(fd) * ky,
 )
-    return _natural_unit_conversions(
-        base,
-        v,
-        (x_unit=USD / from, y_unit=USD),
-        (x_unit=USD / to, y_unit=USD),
+
+scale_axes(fd::PiecewiseLinearData, kx, ky) =
+    PiecewiseLinearData([(x * kx, y * ky) for (x, y) in get_points(fd)])
+
+scale_axes(fd::PiecewiseStepData, kx, ky) =
+    PiecewiseStepData(get_x_coords(fd) .* kx, get_y_coords(fd) .* ky)
+
+_scale(::Nothing, ::Any) = nothing
+_scale(value::Real, k) = value * k
+
+scale_axes(curve::InputOutputCurve, kx, ky) = InputOutputCurve(
+    scale_axes(get_function_data(curve), kx, ky),
+    _scale(get_input_at_zero(curve), ky),
+)
+
+# The function data of incremental and average rate curves is in y per x
+scale_axes(curve::IncrementalCurve, kx, ky) = IncrementalCurve(
+    scale_axes(get_function_data(curve), kx, ky / kx),
+    _scale(get_initial_input(curve), ky),
+    _scale(get_input_at_zero(curve), ky),
+)
+
+scale_axes(curve::AverageRateCurve, kx, ky) = AverageRateCurve(
+    scale_axes(get_function_data(curve), kx, ky / kx),
+    _scale(get_initial_input(curve), ky),
+    _scale(get_input_at_zero(curve), ky),
+)
+
+# ---- Value-curve fields ----
+# A field's natural unit is its rate (e.g. USD/MWh), so its x-axis is in USD per that rate.
+
+_x_scale(rate::Unitful.Units, units::Unitful.Units) =
+    Unitful.ustrip(Unitful.uconvert(units, 1.0 * (USD / rate)))
+
+function curve_in_units(curve::IS.ValueCurve, rate, units)
+    _is_natural(units) && return curve
+    return scale_axes(curve, _x_scale(rate, units), 1.0)
+end
+
+# The tiers of a curtailment cost given as an incremental curve are fractions of demand, so a
+# unit conversion only changes their prices (USD per energy), not their breakpoints
+function curtailment_tiers_in_units(curve::IS.IncrementalCurve, rate, units)
+    _is_natural(units) && return curve
+    return _scale_tier_prices(curve, 1.0 / _x_scale(rate, units))
+end
+
+_scale_tier_prices(curve::IS.IncrementalCurve, k) = IncrementalCurve(
+    scale_axes(get_function_data(curve), 1.0, k),
+    get_initial_input(curve),
+    get_input_at_zero(curve),
+)
+
+# ---- Operating costs ----
+# Cost and fuel curves carry their own units (a power basis, and a FuelCurve's fuel unit),
+# so they are not rescaled like plain value curves. A portfolio has no base power, so every
+# curve must be in natural units; the only conversion is of the fuel of a FuelCurve.
+
+_fields(cost) = (getfield(cost, f) for f in fieldnames(typeof(cost)))
+
+cost_curves(curve::IS.ProductionVariableCostCurve) = [curve]
+cost_curves(cost::PSY.OperationalCost) =
+    [x for x in _fields(cost) if x isa IS.ProductionVariableCostCurve]
+
+has_natural_power_units(cost) =
+    all(c -> IS.get_power_units(c) isa IS.NaturalUnit, cost_curves(cost))
+
+function check_natural_power_units(t, field, cost)
+    has_natural_power_units(cost) && return
+    throw(
+        IS.InvalidValue(
+            "$(val_to_string(field)) of $(summary(t)) has a curve in per-unit power; a " *
+            "portfolio has no base power, so cost curves must be in natural units.",
+        ),
     )
 end
 
-# ----Function Data----
-function _natural_unit_conversions(
-    base,
-    v::LinearFunctionData,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    from_proportional = from.y_unit / from.x_unit
-    from_constant = from.y_unit
+const _FUEL_DIMENSIONS =
+    (Unitful.dimension(u"J"), Unitful.dimension(u"m^3"), Unitful.dimension(u"kg"))
 
-    to_proportional = to.y_unit / to.x_unit
-    to_constant = to.y_unit
-    return LinearFunctionData(
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.proportional_term,
-                from_proportional,
-                to_proportional,
+"""
+Return an operating cost in `units`: natural units return it as stored, and a fuel unit
+(e.g. `MMBtu`) converts the fuel of its fuel curves. Cost curves have no fuel to convert.
+"""
+function cost_in_units(t, field, cost::UnitsCarryingCost, units)
+    check_natural_power_units(t, field, cost)
+    _is_natural(units) && return cost
+    if !(units isa Unitful.Units && Unitful.dimension(units) in _FUEL_DIMENSIONS)
+        throw(
+            ArgumentError(
+                "$(val_to_string(field)) takes natural units (`u\"NU\"`) or a fuel unit " *
+                "for its fuel curves (e.g. `MMBtu`); got $units.",
             ),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.constant_term, from_constant, to_constant),
-        ),
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::QuadraticFunctionData,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    from_quadratic = from.y_unit / (from.x_unit^2)
-    from_proportional = from.y_unit / from.x_unit
-    from_constant = from.y_unit
-
-    to_quadratic = to.y_unit / (to.x_unit^2)
-    to_proportional = to.y_unit / to.x_unit
-    to_constant = to.y_unit
-    return QuadraticFunctionData(
-        IS._strip_units(
-            _natural_unit_conversions(base, v.quadratic_term, from_quadratic, to_quadratic),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.proportional_term,
-                from_proportional,
-                to_proportional,
-            ),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.constant_term, from_constant, to_constant),
-        ),
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::PiecewiseLinearData,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    data = get_points(v)
-    return PiecewiseLinearData([
-        (
-            IS._strip_units(_natural_unit_conversions(base, x, from.x_unit, to.x_unit)),
-            IS._strip_units(_natural_unit_conversions(base, y, from.y_unit, to.y_unit)),
-        ) for (x, y) in data
-    ])
-end
-
-function _natural_unit_conversions(
-    base,
-    v::PiecewiseStepData,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return PiecewiseStepData(
-        [
-            IS._strip_units(_natural_unit_conversions(base, x, from.x_unit, to.x_unit)) for
-            x in v.x_coords
-        ],
-        [
-            IS._strip_units(
-                _natural_unit_conversions(
-                    base,
-                    y,
-                    from.y_unit / from.x_unit,
-                    to.y_unit / to.x_unit,
-                ),
-            ) for y in v.y_coords
-        ],
-    )
-end
-
-# ---- ValueCurves ----
-function _natural_unit_conversions(
-    base,
-    v::InputOutputCurve,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return InputOutputCurve(
-        _natural_unit_conversions(base, v.function_data, from, to),
-        isa(v.input_at_zero, Float64) ?
-        IS._strip_units(
-            _natural_unit_conversions(base, v.input_at_zero, from.y_unit, to.y_unit),
-        ) : v.input_at_zero,
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::IncrementalCurve,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return IncrementalCurve(
-        _natural_unit_conversions(base, v.function_data, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.initial_input, from.y_unit, to.y_unit),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.input_at_zero, from.y_unit, to.y_unit),
-        ),
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::AverageRateCurve,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return AverageRateCurve(
-        _natural_unit_conversions(base, v.function_data, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.initial_input, from.y_unit, to.y_unit),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(base, v.input_at_zero, from.y_unit, to.y_unit),
-        ),
-    )
-end
-
-# ---- CostCurve ----
-function _natural_unit_conversions(
-    base,
-    v::CostCurve,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return CostCurve(
-        _natural_unit_conversions(base, v.value_curve, from, to),
-        _natural_unit_conversions(base, v.vom_cost, from, to),
-    )
-end
-
-# ---- FuelCurve ----
-function _natural_unit_conversions(
-    base,
-    v::FuelCurve,
-    from::FuelCurveUnits,
-    to::FuelCurveUnits,
-)
-    # Construct conversion units for fields of FuelCurve
-    from_fuel_consumption = (x_unit=from.energy_unit, y_unit=from.fuel_unit)
-    from_vom_cost = (x_unit=from.energy_unit, y_unit=from.currency_unit)
-    from_fuel_cost = from.currency_unit / from.fuel_unit
-
-    to_fuel_consumption = (x_unit=to.energy_unit, y_unit=to.fuel_unit)
-    to_vom_cost = (x_unit=to.energy_unit, y_unit=to.currency_unit)
-    to_fuel_cost = to.currency_unit / to.fuel_unit
-
-    return FuelCurve(
-        _natural_unit_conversions(
-            base,
-            v.value_curve,
-            from_fuel_consumption,
-            to_fuel_consumption,
-        ),
-        to.fuel_unit,
-        isa(v.fuel_cost, Float64) ?
-        IS._strip_units(
-            _natural_unit_conversions(base, v.fuel_cost, from_fuel_cost, to_fuel_cost),
-        ) : v.fuel_cost,
-        _natural_unit_conversions(
-            base,
-            v.startup_fuel_offtake,
-            from_fuel_consumption,
-            to_fuel_consumption,
-        ),
-        _natural_unit_conversions(base, v.vom_cost, from_vom_cost, to_vom_cost),
-    )
-end
-
-# ---- OperationalCost Structs ----
-function _natural_unit_conversions(
-    base,
-    v::ThermalGenerationCost,
-    from::FuelCurveUnits,
-    to::FuelCurveUnits,
-)
-    if isa(get_variable_operation_cost(v), CostCurve)
-        @error "Variable Cost is a CostCurve. Use ConversionUnits for conversion."
+        )
     end
-    start_up = _natural_unit_conversions(
-        base,
-        get_start_up(v),
-        from.currency_unit / from.energy_unit,
-        to.currency_unit / to.energy_unit,
-    )
-    return ThermalGenerationCost(
-        _natural_unit_conversions(base, v.variable_operation_cost, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.fixed,
-                from.currency_unit / from.energy_unit,
-                to.currency_unit / to.energy_unit,
-            ),
-        ),
-        isa(start_up, PSY.StartUpStages) ? start_up : IS._strip_units(start_up),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                get_shut_down(v),
-                from.currency_unit / from.energy_unit,
-                to.currency_unit / to.energy_unit,
-            ),
-        ),
-    )
+    return convert_fuel_units(cost, units)
 end
 
-function _natural_unit_conversions(
-    base,
-    v::ThermalGenerationCost,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    if isa(get_variable_operation_cost(v), FuelCurve)
-        @error "Variable Cost is a FuelCurve. Use FuelCurveUnits for conversion."
+function set_cost(t, field, cost::UnitsCarryingCost)
+    check_natural_power_units(t, field, cost)
+    return cost
+end
+
+convert_fuel_units(curve::IS.CostCurve, ::Unitful.Units) = curve
+
+function convert_fuel_units(curve::IS.FuelCurve, units::Unitful.Units)
+    from = IS.get_fuel_units(curve)
+    from == units && return curve
+    if !isnothing(IS.get_fuel_cost_time_series(curve))
+        throw(
+            ArgumentError(
+                "The fuel of a FuelCurve priced by a time series cannot be converted.",
+            ),
+        )
     end
-
-    start_up = _natural_unit_conversions(
-        base,
-        get_start_up(v),
-        from.y_unit / from.x_unit,
-        to.y_unit / to.x_unit,
-    )
-    return ThermalGenerationCost(
-        _natural_unit_conversions(base, v.variable_operation_cost, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.fixed,
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-        isa(start_up, PSY.StartUpStages) ? start_up : IS._strip_units(start_up),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                PSY.get_shut_down(v),
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
+    # Fuel scales with the fuel unit; the power and energy axes do not change
+    ky = Unitful.ustrip(Unitful.uconvert(units, 1.0 * from))
+    return FuelCurve(;
+        value_curve=scale_axes(get_value_curve(curve), 1.0, ky),
+        fuel_units=units,
+        fuel_cost=IS.get_fuel_cost(curve) / ky,
+        startup_fuel_offtake=scale_axes(IS.get_startup_fuel_offtake(curve), 1.0, ky),
+        vom_cost=IS.get_vom_cost(curve),
     )
 end
 
-function _natural_unit_conversions(
-    base,
-    v::HydroGenerationCost,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return HydroGenerationCost(
-        _natural_unit_conversions(base, v.variable_operation_cost, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.fixed,
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::StorageCost,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    start_up = IS._strip_units(
-        _natural_unit_conversions(
-            base,
-            get_start_up(v),
-            from.y_unit / from.x_unit,
-            to.y_unit / to.x_unit,
-        ),
-    )
-    return StorageCost(
-        _natural_unit_conversions(base, v.charge_variable_cost, from, to),
-        _natural_unit_conversions(base, v.discharge_variable_cost, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.fixed,
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-        isa(start_up, PSY.STORAGE_OPERATION_MODES) ? start_up : IS._strip_units(start_up),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                get_shut_down(v),
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                get_energy_shortage_cost(v),
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                get_energy_surplus_cost(v),
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
-    )
-end
-
-function _natural_unit_conversions(
-    base,
-    v::RenewableGenerationCost,
-    from::ConversionUnits,
-    to::ConversionUnits,
-)
-    return RenewableGenerationCost(
-        _natural_unit_conversions(base, v.variable_operation_cost, from, to),
-        _natural_unit_conversions(base, v.curtailment_cost, from, to),
-        IS._strip_units(
-            _natural_unit_conversions(
-                base,
-                v.fixed,
-                from.y_unit / from.x_unit,
-                to.y_unit / to.x_unit,
-            ),
-        ),
+function convert_fuel_units(cost::PSY.OperationalCost, units::Unitful.Units)
+    needs_conversion(x) = x isa IS.FuelCurve && IS.get_fuel_units(x) != units
+    any(needs_conversion, _fields(cost)) || return cost
+    return typeof(cost)(
+        (x isa IS.FuelCurve ? convert_fuel_units(x, units) : x for x in _fields(cost))...,
     )
 end
