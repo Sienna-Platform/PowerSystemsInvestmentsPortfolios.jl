@@ -160,7 +160,7 @@
           "description": "(**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference"
         }
       ],
-      "supertype": "ResourceTechnology",
+      "supertype": "GenerationTechnology",
       "parametric": "PSY.Generator"
     },
     {
@@ -627,7 +627,7 @@
           "default": "InfrastructureSystemsInternal()"
         }
       ],
-      "supertype": "ResourceTechnology",
+      "supertype": "GenerationTechnology",
       "parametric": "PSY.HydroGen"
     },
     {

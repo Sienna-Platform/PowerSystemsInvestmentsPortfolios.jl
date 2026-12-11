@@ -5,7 +5,7 @@ This file is auto-generated. Do not edit.
 #! format: off
 
 """
-    mutable struct HydroTechnology{T <: PSY.HydroGen} <: ResourceTechnology
+    mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
         name::String
         power_systems_type::String
         region::Vector{PSY.Topology}
@@ -58,7 +58,7 @@ Candidate hydro generation technology for a region: a turbine (run-of-river or e
 - `ext::Dict`: (default: `Dict()`) Optional dictionary to provide additional data
 - `internal::InfrastructureSystemsInternal`: (default: `InfrastructureSystemsInternal()`) (**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference
 """
-mutable struct HydroTechnology{T <: PSY.HydroGen} <: ResourceTechnology
+mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
     "The technology name"
     name::String
     "Corresponding type in PowerSystems.jl to be used in PCM modeling"

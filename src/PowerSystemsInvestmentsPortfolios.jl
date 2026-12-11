@@ -71,6 +71,7 @@ export Portfolio
 export Requirement
 export Technology
 export ResourceTechnology
+export GenerationTechnology
 export DemandTechnology
 export TransmissionTechnology
 export FinancialData

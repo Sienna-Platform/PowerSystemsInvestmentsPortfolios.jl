@@ -13,6 +13,11 @@ Required fields for a technology Type
 abstract type Technology <: IS.InfrastructureSystemsComponent end
 
 abstract type ResourceTechnology <: Technology end
+
+"""
+Abstract type for generation technologies: [`SupplyTechnology`](@ref) and [`HydroTechnology`](@ref).
+"""
+abstract type GenerationTechnology <: ResourceTechnology end
 abstract type TransmissionTechnology <: Technology end
 abstract type DemandTechnology <: Technology end
 

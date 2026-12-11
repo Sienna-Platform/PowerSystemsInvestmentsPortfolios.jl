@@ -5,7 +5,7 @@ This file is auto-generated. Do not edit.
 #! format: off
 
 """
-    mutable struct SupplyTechnology{T <: PSY.Generator} <: ResourceTechnology
+    mutable struct SupplyTechnology{T <: PSY.Generator} <: GenerationTechnology
         name::String
         power_systems_type::String
         region::Vector{PSY.Topology}
@@ -56,7 +56,7 @@ Candidate generation technology for a region. Can represent either a thermal or 
 - `ext::Dict`: (default: `Dict()`) Optional dictionary to provide additional data
 - `internal::InfrastructureSystemsInternal`: (default: `InfrastructureSystemsInternal()`) (**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference
 """
-mutable struct SupplyTechnology{T <: PSY.Generator} <: ResourceTechnology
+mutable struct SupplyTechnology{T <: PSY.Generator} <: GenerationTechnology
     "The technology name"
     name::String
     "Corresponding type in PowerSystems.jl to be used in PCM modeling"
