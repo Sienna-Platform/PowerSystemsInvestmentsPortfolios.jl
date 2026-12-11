@@ -72,7 +72,7 @@ function _parity_expected_type(generation, struct_name, field, kind, bare, strip
     kind === :enum_dict && return "Dict{String, $(split(stripped_type, ", ")[2])"
     kind === :enum_compound_dict && return "$(bare[2])ByKey"
     kind === :nested && return bare
-    kind in (:keyed_map, :curve, :union_bound) && return wrapper
+    kind in (:keyed_map, :curve, :union_bound, :nested_union) && return wrapper
     if kind === :cost
         generation.openapi_cost_needs_wrapper(bare) && return wrapper
         return _parity_type_name(bare)
@@ -86,7 +86,8 @@ capacity bounds (unwrapped by `convert_value_curve`/`convert_cost`/`_capacity_bo
 and an `additional_properties` map of the descriptor's value type for a `:keyed_map`.
 """
 function _parity_wrapper_shape_ok(generation, kind, bare, wire_type)
-    kind in (:curve, :union_bound) && return wire_type <: PSIP.IC.OneOfAPIModel
+    kind in (:curve, :union_bound, :nested_union) &&
+        return wire_type <: PSIP.IC.OneOfAPIModel
     if kind === :cost && generation.openapi_cost_needs_wrapper(bare)
         return wire_type <: PSIP.IC.OneOfAPIModel
     end

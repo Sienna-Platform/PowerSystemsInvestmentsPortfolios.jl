@@ -13,6 +13,7 @@ Technology (abstract) <: IS.InfrastructureSystemsComponent
 ├── ResourceTechnology (abstract)
 │   ├── SupplyTechnology{T <: PSY.Generator}
 │   ├── StorageTechnology{T <: PSY.Storage}
+│   ├── HydroTechnology{T <: PSY.HydroGen}
 │   └── ColocatedSupplyStorageTechnology{T <: PSY.Generator}
 ├── TransmissionTechnology (abstract)
 │   ├── AggregateTransportTechnology{T <: PSY.Device}

@@ -30,6 +30,7 @@ Technology (abstract) <: IS.InfrastructureSystemsComponent
 ├── ResourceTechnology (abstract)
 │   ├── SupplyTechnology{T <: PSY.Generator}
 │   ├── StorageTechnology{T <: PSY.Storage}
+│   ├── HydroTechnology{T <: PSY.HydroGen}
 │   └── ColocatedSupplyStorageTechnology{T <: PSY.Generator}
 ├── TransmissionTechnology (abstract)
 │   ├── AggregateTransportTechnology{T <: PSY.Device}
@@ -55,6 +56,7 @@ parameter can be restored when the portfolio is read.
 | `PSY.ThermalStandard`        | Gas, coal, nuclear    |
 | `PSY.RenewableDispatch`      | Wind, solar PV        |
 | `PSY.HydroDispatch`          | Run-of-river hydro    |
+| `PSY.HydroPumpTurbine`       | Pumped hydro          |
 | `PSY.EnergyReservoirStorage` | Battery, pumped hydro |
 | `PSY.ACBranch`, `PSY.Line`   | AC transmission       |
 | `PSY.PowerLoad`              | Demand                |
@@ -64,7 +66,8 @@ parameter can be restored when the portfolio is read.
 The three abstract branches partition technologies by their role in the model.
 
 **`ResourceTechnology`** covers generation and storage. [`SupplyTechnology`](@ref) models
-dispatchable and variable generators, [`StorageTechnology`](@ref) models energy storage, and
+dispatchable and variable generators, [`StorageTechnology`](@ref) models energy storage,
+[`HydroTechnology`](@ref) models turbines, reservoirs, and pumped hydro, and
 [`ColocatedSupplyStorageTechnology`](@ref) models a generator and a storage device that share
 one inverter and grid connection.
 
@@ -106,6 +109,7 @@ and has no existing capacity. See
 
   - [`SupplyTechnology`](@ref)
   - [`StorageTechnology`](@ref)
+  - [`HydroTechnology`](@ref)
   - [`ColocatedSupplyStorageTechnology`](@ref)
   - [`AggregateTransportTechnology`](@ref)
   - [`NodalACTransportTechnology`](@ref)

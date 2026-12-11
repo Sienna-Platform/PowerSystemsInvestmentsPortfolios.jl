@@ -208,6 +208,71 @@ function validate_technology(technology::StorageTechnology)
     return is_valid
 end
 
+function validate_technology(technology::HydroTechnology)
+    is_valid = _validate_positive_value(
+        technology,
+        get_lifetime(technology, u"NU"),
+        "Technology lifetime",
+    )
+    is_valid &= _validate_nonnegative_limits(
+        technology,
+        get_capacity_limits(technology, u"NU"),
+        "Hydro capacity limits",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_unit_size(technology, u"NU"),
+        "Hydro unit size",
+    )
+    is_valid &= _validate_nonnegative_limits(
+        technology,
+        get_reservoir_duration_limits(technology, u"NU"),
+        "Hydro reservoir duration limits",
+    )
+    level_limits = get_reservoir_level_limits(technology)
+    is_valid &= _validate_nonnegative_limits(
+        technology,
+        level_limits,
+        "Hydro reservoir level limits",
+    )
+    is_valid &=
+        _validate_fraction(technology, level_limits.min, "Hydro minimum reservoir level")
+    is_valid &=
+        _validate_fraction(technology, level_limits.max, "Hydro maximum reservoir level")
+    is_valid &= _validate_fraction(
+        technology,
+        get_initial_reservoir_level(technology),
+        "Hydro initial reservoir level",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_min_outflow_fraction(technology),
+        "Hydro minimum outflow fraction",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_pump_efficiency(technology),
+        "Hydro pump efficiency";
+        strictly_positive=true,
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_pump_capacity_ratio(technology),
+        "Hydro pump capacity ratio",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).forced,
+        "Forced outage derating",
+    )
+    is_valid &= _validate_fraction(
+        technology,
+        get_outage_factor(technology).planned,
+        "Planned outage derating",
+    )
+    return is_valid
+end
+
 function validate_technology(technology::ColocatedSupplyStorageTechnology)
     is_valid = _validate_nonnegative_limits(
         technology,

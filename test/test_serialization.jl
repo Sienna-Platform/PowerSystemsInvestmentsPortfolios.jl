@@ -352,6 +352,54 @@ function _build_wide_roundtrip_portfolio()
     )
     PSIP.add_technology!(portfolio, storage_set)
 
+    # Pumped hydro with every field off its default, including per-topology capacity bounds.
+    hydro = HydroTechnology{PSY.HydroPumpTurbine}(;
+        name="rt_hydro_pumped",
+        region=region,
+        available=true,
+        power_systems_type="HydroPumpTurbine",
+        prime_mover_type=PrimeMovers.PS,
+        capital_costs=PSIP.StorageCapitalCost(
+            LinearCurve(100.0),
+            LinearCurve(900.0),
+            LinearCurve(25.0),
+            4.0,
+        ),
+        operation_costs=HydroGenerationCost(;
+            variable_operation_cost=CostCurve(LinearCurve(2.0)),
+            fixed=1.5,
+        ),
+        reservoir_costs=HydroReservoirCost(;
+            level_shortage_cost=100.0,
+            level_surplus_cost=10.0,
+            spillage_cost=5.0,
+        ),
+        unit_size=50.0,
+        capacity_limits=Dict{PSY.Topology, PSIP.MinMax}(zone_1 => (min=0.0, max=300.0)),
+        outage_factor=(planned=0.05, forced=0.02),
+        min_outflow_fraction=0.1,
+        ramp_limits=(up=2.0, down=3.0),
+        reservoir_duration_limits=(min=240.0, max=720.0),
+        reservoir_level_limits=(min=0.1, max=0.9),
+        initial_reservoir_level=0.5,
+        pump_capacity_ratio=0.8,
+        pump_efficiency=0.85,
+        lifetime=60,
+        financial_data=financial_data,
+    )
+    PSIP.add_technology!(portfolio, hydro)
+
+    PSIP.add_technology!(
+        portfolio,
+        HydroTechnology{PSY.HydroTurbine}(;
+            name="rt_hydro_turbine",
+            region=region,
+            power_systems_type="HydroTurbine",
+            capital_costs=PSIP.CapitalCost(LinearCurve(1200.0), 3.0),
+            financial_data=financial_data,
+        ),
+    )
+
     # Demand types with non-default curves from every value-curve family.
     PSIP.add_technology!(
         portfolio,

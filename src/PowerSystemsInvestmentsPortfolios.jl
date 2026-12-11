@@ -80,6 +80,7 @@ export NodalACTransportTechnology
 export AggregateTransportTechnology
 export NodalHVDCTransportTechnology
 export StorageTechnology
+export HydroTechnology
 export ProjectedDemand
 export DemandSideTechnology
 export RetirementPotential

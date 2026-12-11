@@ -468,6 +468,169 @@
       "parametric": "PSY.Storage"
     },
     {
+      "name": "HydroTechnology",
+      "type": "object",
+      "required": [
+        "name",
+        "power_systems_type",
+        "financial_data"
+      ],
+      "docstring": "Candidate hydro generation technology for a region: a turbine (run-of-river or energy budget), a turbine with a reservoir, or a pumped hydro plant, selected by `power_systems_type`. Reservoir and pump quantities are relative to the turbine capacity built.",
+      "properties": [
+        {
+          "name": "name",
+          "type": "String",
+          "description": "The technology name"
+        },
+        {
+          "name": "power_systems_type",
+          "type": "String",
+          "description": "Corresponding type in PowerSystems.jl to be used in PCM modeling"
+        },
+        {
+          "name": "region",
+          "type": "Vector{PSY.Topology}",
+          "description": "Location where technology operates. Can be a zone or node.",
+          "default": "Vector()"
+        },
+        {
+          "name": "available",
+          "type": "Bool",
+          "description": "Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`)",
+          "default": "true"
+        },
+        {
+          "name": "prime_mover_type",
+          "type": "PrimeMovers.Value",
+          "description": "Prime mover technology according to EIA 923.",
+          "default": "PrimeMovers.HY"
+        },
+        {
+          "name": "capital_costs",
+          "type": "Union{CapitalCost, StorageCapitalCost}",
+          "description": "Capital and interconnection cost for investing in a technology: a CapitalCost for the turbine alone (USD/MW), or a StorageCapitalCost when the model also sizes a reservoir (discharge is the turbine in USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh)",
+          "default": "CapitalCost(nothing)"
+        },
+        {
+          "name": "operation_costs",
+          "type": "PSY.HydroGenerationCost",
+          "description": "Fixed and variable O&M costs of the turbine",
+          "default": "HydroGenerationCost(nothing)",
+          "needs_conversion": true,
+          "conversion_unit": ":usd_per_mwh"
+        },
+        {
+          "name": "reservoir_costs",
+          "type": "PSY.HydroReservoirCost",
+          "description": "Spillage cost and reservoir level shortage and surplus costs",
+          "default": "HydroReservoirCost(nothing)",
+          "needs_conversion": true,
+          "conversion_unit": ":usd_per_mwh"
+        },
+        {
+          "name": "unit_size",
+          "type": "Float64",
+          "description": "Used for discrete investment decisions. Size of each unit being built (MW)",
+          "default": "0.0",
+          "needs_conversion": true,
+          "conversion_unit": ":mw"
+        },
+        {
+          "name": "capacity_limits",
+          "type": "Union{MinMax, Dict{PSY.Topology, MinMax}}",
+          "description": "Minimum and maximum allowable installed turbine capacity for a technology (MW)",
+          "default": "(min = 0.0, max = 1e8)",
+          "needs_conversion": true,
+          "conversion_unit": ":mw"
+        },
+        {
+          "name": "outage_factor",
+          "type": "OutageFactors",
+          "description": "Planned and forced outage factors for a technology, each a fraction of total availability.",
+          "default": "(planned = 0.0, forced = 0.0)"
+        },
+        {
+          "name": "min_outflow_fraction",
+          "type": "Float64",
+          "description": "Minimum generation plus spillage as a fraction of installed turbine capacity",
+          "default": "0.0"
+        },
+        {
+          "name": "ramp_limits",
+          "type": "UpDown",
+          "description": "Maximum decrease and increase in output between operation periods. Units: MW/min.",
+          "default": "(up=1.0, down=1.0)",
+          "needs_conversion": true,
+          "conversion_unit": ":mw_per_min"
+        },
+        {
+          "name": "reservoir_duration_limits",
+          "type": "MinMax",
+          "description": "Minimum and maximum reservoir energy per MW of turbine capacity; equal bounds fix the reservoir size and a range lets the model size it (minutes). Units: min.",
+          "default": "(min=0.0, max=0.0)",
+          "needs_conversion": true,
+          "conversion_unit": ":min"
+        },
+        {
+          "name": "reservoir_level_limits",
+          "type": "MinMax",
+          "description": "Minimum and maximum reservoir level as fractions of the reservoir size",
+          "default": "(min=0.0, max=1.0)"
+        },
+        {
+          "name": "initial_reservoir_level",
+          "type": "Float64",
+          "description": "Initial reservoir level as a fraction of the reservoir size",
+          "default": "0.0"
+        },
+        {
+          "name": "pump_capacity_ratio",
+          "type": "Float64",
+          "description": "Pump capacity per MW of turbine capacity, used by pumped hydro",
+          "default": "0.0"
+        },
+        {
+          "name": "pump_efficiency",
+          "type": "Float64",
+          "description": "Pumping efficiency, fraction of energy consumed that is stored, used by pumped hydro",
+          "default": "1.0"
+        },
+        {
+          "name": "lifetime",
+          "type": "Int",
+          "description": "Maximum number of years a technology can be active once installed (years)",
+          "default": "100",
+          "needs_conversion": true,
+          "conversion_unit": ":yr"
+        },
+        {
+          "name": "requirements",
+          "type": "Vector{Requirement}",
+          "description": "List of requirements (i.e. reserve margin, capacity requirements, energy share requirements) that are associated with a technology",
+          "default": "Vector()"
+        },
+        {
+          "name": "financial_data",
+          "type": "TechnologyFinancialData",
+          "description": "Struct containing relevant financial information for a technology"
+        },
+        {
+          "name": "ext",
+          "type": "Dict",
+          "description": "Optional dictionary to provide additional data",
+          "default": "Dict()"
+        },
+        {
+          "name": "internal",
+          "type": "InfrastructureSystemsInternal",
+          "description": "(**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference",
+          "default": "InfrastructureSystemsInternal()"
+        }
+      ],
+      "supertype": "ResourceTechnology",
+      "parametric": "PSY.HydroGen"
+    },
+    {
       "name": "DemandSideTechnology",
       "type": "object",
       "required": [

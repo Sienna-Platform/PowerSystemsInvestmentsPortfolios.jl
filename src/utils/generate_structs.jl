@@ -261,10 +261,14 @@ const OPENAPI_COST_TYPES = Set([
     "PSY.OperationalCost",
     "PSY.ThermalGenerationCost",
     "PSY.RenewableGenerationCost",
+    "PSY.HydroGenerationCost",
+    "PSY.HydroReservoirCost",
     "PSY.StorageCost",
     "PSY.LoadCost",
     "IS.ProductionVariableCostCurve",
 ])
+
+const OPENAPI_NESTED_UNION_TYPES = Set(["Union{CapitalCost, StorageCapitalCost}"])
 
 const OPENAPI_NESTED_TYPES =
     Set(["TechnologyFinancialData", "CapitalCost", "StorageCapitalCost"])
@@ -303,7 +307,7 @@ end
 Classify one field's role in an OpenAPI converter, returning `(kind, bare, nullable)`
 with `kind` one of `:skip`, `:scalar`, `:compound`, `:reference`, `:reference_vector`,
 `:enum`, `:enum_vector`, `:enum_dict`, `:enum_compound_dict`, `:keyed_map`, `:curve`, `:cost`,
-`:nested`, `:union_bound`.
+`:nested`, `:nested_union`, `:union_bound`.
 
 Raises `DataFormatError` rather than guessing: a field whose Julia type matches none of
 the declared tables is a descriptor change the generator has not been taught about, and
@@ -322,6 +326,7 @@ function openapi_classify_field(struct_name, field)
     bare in OPENAPI_CURVE_TYPES && return (:curve, bare, nullable)
     bare in OPENAPI_COST_TYPES && return (:cost, bare, nullable)
     bare in OPENAPI_NESTED_TYPES && return (:nested, bare, nullable)
+    bare in OPENAPI_NESTED_UNION_TYPES && return (:nested_union, bare, nullable)
 
     inner = match(r"^Vector\{(.+)\}$", bare)
     if !isnothing(inner)
@@ -380,6 +385,7 @@ const OPENAPI_NULLABLE_UNSUPPORTED_KINDS = Set([
     :enum_compound_dict,
     :cost,
     :nested,
+    :nested_union,
 ])
 
 """
@@ -465,7 +471,8 @@ bare call.
 function openapi_default_wrap(name, expr, default, kind, bare)
     kind == :cost && return "_or_default(_cost_optional(po.$name), $default)::$bare"
     kind == :curve && return "_or_default(_value_curve_optional(po.$name), $default)"
-    kind == :nested && return "_or_default(_nested_optional(po.$name), $default)"
+    kind in (:nested, :nested_union) &&
+        return "_or_default(_nested_optional(po.$name), $default)"
     return "_or_default($expr, $default)"
 end
 
@@ -516,7 +523,7 @@ function openapi_import_expr(struct_name, name, kind, bare, nullable)
         # The descriptor states the field's type.
         return "convert_cost(po.$name)::$bare"
     end
-    if kind == :nested
+    if kind in (:nested, :nested_union)
         nullable && return "_nested_optional(po.$name)"
         return "convert_nested_data(po.$name)"
     end
@@ -632,6 +639,10 @@ function openapi_export_expr(struct_name, field, kind, bare, nullable, parametri
     end
     if kind == :nested
         return "convert_nested_data_to_openapi($getter)"
+    end
+    if kind == :nested_union
+        wrapper = openapi_field_wrapper_type(struct_name, name)
+        return "PI.$wrapper(convert_nested_data_to_openapi($getter))"
     end
     if kind == :union_bound
         union_type = openapi_field_wrapper_type(struct_name, name)

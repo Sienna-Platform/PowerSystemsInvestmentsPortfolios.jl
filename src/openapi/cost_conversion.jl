@@ -185,9 +185,9 @@ _value_curve_optional(po) = convert_value_curve(po)
 # covered. `SupplyTechnology.operation_costs` is typed as the abstract `PSY.OperationalCost`
 # (not narrowed to these four), but on import it arrives wrapped in `PC.GenericOperationCost`,
 # whose oneOf discriminator (`cost_type`) only resolves `HYDRO_GEN`/`RENEWABLE`/`THERMAL` —
-# `LoadCost` and `HydroReservoirCost` are real PSY cost types with real PC wire structs, but
-# their discriminators (`LOAD`/`HYDRO_RES`) aren't in that oneOf, so `OpenAPI.from_json` can
-# never produce them for this field; converters for them would be unreachable dead code until
+# `LoadCost` is a real PSY cost type with a real PC wire struct, but
+# its discriminator (`LOAD`) isn't in that oneOf, so `OpenAPI.from_json` can
+# never produce it for this field; a converter for it would be unreachable dead code until
 # `GenericOperationCost` is regenerated upstream in PowerOpenAPIModels/SiennaSchemas to add
 # those branches. `MarketBidCost`/`ImportExportCost` have no PSY OpenAPI converters yet either.
 # The reserve ORDC `variable` special-casing is PSY-only and does not apply here.
@@ -336,6 +336,14 @@ function convert_cost(po::PC.HydroGenerationCost)
     )
 end
 
+function convert_cost(po::PC.HydroReservoirCost)
+    return HydroReservoirCost(;
+        level_shortage_cost=_or_default(po.level_shortage_cost, 0.0),
+        level_surplus_cost=_or_default(po.level_surplus_cost, 0.0),
+        spillage_cost=_or_default(po.spillage_cost, 0.0),
+    )
+end
+
 function convert_cost(po::PC.StorageCost)
     return StorageCost(;
         charge_variable_cost=_optional_cost_curve(po.charge_variable_cost),
@@ -399,6 +407,8 @@ end
 # Nested cost structs that embed `ValueCurve`s, so unlike `TechnologyFinancialData`
 # (scalar fields only) they recurse through `convert_value_curve`. `interconnection_cost`
 # is schema-optional (defaults to 0.0), so an omitted PO value imports as 0.0.
+
+convert_nested_data(w::IC.OneOfAPIModel) = convert_nested_data(w.value)
 
 function convert_nested_data(po::PC.CapitalCost)
     return CapitalCost(;

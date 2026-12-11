@@ -134,6 +134,44 @@ end
     @test get_existing_capacity_mwh(p, storage) == 400.0
 end
 
+@testset "existing hydro capacity" begin
+    sys = PSY.System(100.0)
+    bus = ACBus(nothing)
+    set_bustype!(bus, ACBusTypes.REF)
+    add_component!(sys, bus)
+    turbine = HydroTurbine(nothing)
+    PSY.set_name!(turbine, "turbine")
+    PSY.set_bus!(turbine, bus)
+    add_component!(sys, turbine)
+    PSY.set_active_power_limits!(turbine, (min=0.0u"MW", max=150.0u"MW"))
+    p = Portfolio(sys)
+    hydro = HydroTechnology{PSY.HydroTurbine}(;
+        name="hydro",
+        power_systems_type="HydroTurbine",
+        available=true,
+        region=PSY.Topology[bus],
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.02,
+            interest_rate=0.05,
+        ),
+    )
+    add_technology!(p, hydro)
+    @test get_existing_capacity_mw(p, hydro) == 0.0
+    PSIP.add_supplemental_attribute!(
+        p,
+        hydro,
+        ExistingDevices(; existing_devices=["turbine"]),
+    )
+    @test get_existing_capacity_mw(p, hydro) == 150.0
+end
+
 @testset "get_peak_demand_mw" begin
     p_5bus = build_portfolio()
     demand_b = get_technology(ProjectedDemand{PowerLoad}, p_5bus, "demand_b")

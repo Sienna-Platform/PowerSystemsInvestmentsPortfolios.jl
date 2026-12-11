@@ -58,6 +58,7 @@ pages["Model Library"] = make_model_library(
         "ResourceTechnology" => Any[
             "Supply Technology" => "model_library/supply_technology.md",
             "Storage Technology" => "model_library/storage_technology.md",
+            "Hydro Technology" => "model_library/hydro_technology.md",
         ],
         "TransmissionTechnology" =>
             Any["Transport Technologies" => "model_library/transport_technologies.md",],

@@ -68,6 +68,75 @@
           skipped_invalid
 end
 
+@testset "Hydro validation" begin
+    port = Portfolio()
+    attached_region =
+        PSY.Area(; input_basis=u"CU", name="attached_region", base_power=100.0)
+    add_topology!(port, attached_region)
+
+    hydro_defaults = (;
+        power_systems_type="HydroPumpTurbine",
+        region=PSY.Topology[attached_region],
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=20,
+            technology_base_year=2030,
+            debt_fraction=0.4,
+            debt_rate=0.05,
+            return_on_equity=0.12,
+            tax_rate=0.21,
+            discount_rate=0.07,
+            inflation_rate=0.025,
+            interest_rate=0.05,
+        ),
+    )
+    valid = HydroTechnology{PSY.HydroPumpTurbine}(;
+        hydro_defaults...,
+        name="valid_hydro",
+        reservoir_duration_limits=(min=60.0, max=600.0),
+        pump_capacity_ratio=0.5,
+        pump_efficiency=0.8,
+    )
+    add_technology!(port, valid)
+    @test get_technology(typeof(valid), port, "valid_hydro") === valid
+
+    for (name, message, kwargs) in (
+        (
+            "bad_duration",
+            r"Hydro reservoir duration limits must be in ascending order",
+            (; reservoir_duration_limits=(min=600.0, max=60.0)),
+        ),
+        (
+            "bad_level",
+            r"Hydro maximum reservoir level must be in \[0, 1\]",
+            (; reservoir_level_limits=(min=0.2, max=1.2)),
+        ),
+        (
+            "bad_initial_level",
+            r"Hydro initial reservoir level must be in \[0, 1\]",
+            (; initial_reservoir_level=-0.1),
+        ),
+        (
+            "bad_efficiency",
+            r"Hydro pump efficiency must be in \(0, 1\]",
+            (; pump_efficiency=0.0),
+        ),
+        (
+            "bad_outflow",
+            r"Hydro minimum outflow fraction must be in \[0, 1\]",
+            (; min_outflow_fraction=1.5),
+        ),
+    )
+        invalid =
+            HydroTechnology{PSY.HydroPumpTurbine}(; hydro_defaults..., name, kwargs...)
+        @test_logs(
+            (:error, message),
+            min_level = Logging.Error,
+            @test_throws(IS.InvalidValue, add_technology!(port, invalid)),
+        )
+        @test isnothing(get_technology(typeof(invalid), port, name))
+    end
+end
+
 @testset "Technology checking" begin
     port = build_portfolio()
     supply = first(get_technologies(SupplyTechnology, port))
