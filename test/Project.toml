@@ -36,7 +36,7 @@ InfrastructureSystems = {rev = "rh/energy-input-curve", url = "https://github.co
 InfrastructureOutputSchemas = {url = "https://github.com/Sienna-Platform/PowerAnalytics.jl", rev = "jd/outputs-network-factors", subdir = "InfrastructureOutputSchemas.jl"}
 PowerFlowFileParser = {rev = "psy6", url = "https://github.com/Sienna-Platform/PowerFlowFileParser.jl.git"}
 PowerSystemCaseBuilder = {rev = "rh/energy-input-curve", url = "https://github.com/Sienna-Platform/PowerSystemCaseBuilder.jl.git"}
-PowerSystems = {rev = "rh/energy-input-curve", url = "https://github.com/Sienna-Platform/PowerSystems.jl.git"}
+PowerSystems = {rev = "rh/cc-physical", url = "https://github.com/Sienna-Platform/PowerSystems.jl.git"}
 PowerSystemsInvestmentsPortfolios = {path = ".."}
 PowerTableDataParser = {rev = "rh/energy-input-curve", url = "https://github.com/QXT-Energy/PowerTableDataParser.jl.git"}
 # TODO: temporary, until PowerOpenAPIModels jp/investment_refactor (ProjectedDemand) is released
