@@ -59,11 +59,11 @@ add_technology!(portfolio, wind)
 
 ## Thermal generator example
 
-Thermal technologies use a `ThermalGenerationCost`. A `FuelCurve` gives the heat rate
+Thermal technologies use a `ThermalGenerationCost`. A `EnergyInputCurve` gives the heat rate
 (MMBtu/MWh) and fuel price (USD/MMBtu).
 
 ```julia
-using PowerSystems: FuelCurve, ThermalGenerationCost
+using PowerSystems: EnergyInputCurve, ThermalGenerationCost
 
 ccgt = SupplyTechnology{PSY.ThermalStandard}(;
     name="ccgt_west",
@@ -78,7 +78,7 @@ ccgt = SupplyTechnology{PSY.ThermalStandard}(;
         interconnection_cost=50_000.0,          # USD/MW
     ),
     operation_costs=ThermalGenerationCost(;
-        variable_operation_cost=FuelCurve(LinearCurve(6.5), MMBtu, 3.5),
+        variable_operation_cost=EnergyInputCurve(LinearCurve(6.5), MMBtu, 3.5, USD / MMBtu),
         fixed=12_000.0,
         start_up=0.0,
         shut_down=0.0,

@@ -21,7 +21,7 @@ import PowerSystems:
     ACBranch,
     Arc,
     Area,
-    FuelCurve,
+    EnergyInputCurve,
     HydroGenerationCost,
     HydroReservoir,
     HydroReservoirCost,
@@ -113,7 +113,7 @@ import ..PowerSystemsInvestmentsPortfolios:
     get_technologies,
     is_new,
     get_aggregation,
-    get_fuel_cost,
+    get_energy_input_cost,
     DEFAULT_AGGREGATION,
     MMBtu,
     USD
@@ -382,9 +382,10 @@ function parse_thermal_cost(ops_cost::Dict{String, Any})
         ),
         shut_down=ops_cost["shut_down"],
         fixed=ops_cost["fixed"],
-        variable_operation_cost=FuelCurve(;
-            fuel_units=MMBtu,
-            fuel_cost=variable_dict["fuel_cost"],
+        variable_operation_cost=EnergyInputCurve(;
+            energy_input_units=MMBtu,
+            energy_input_cost_units=USD / MMBtu,
+            energy_input_cost=variable_dict["fuel_cost"],
             value_curve=IncrementalCurve(
                 PiecewiseStepData(
                     variable_dict["value_curve"]["function_data"]["x_coords"],
@@ -1484,10 +1485,11 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
                     heat_rate = LinearCurve(0.0)
                 end
                 opex = ThermalGenerationCost(
-                    variable_operation_cost=FuelCurve(
+                    variable_operation_cost=EnergyInputCurve(
                         heat_rate,
                         MMBtu,
                         cost_data["fuel_price"],
+                        USD / MMBtu,
                         LinearCurve(0.0),
                         LinearCurve(cost_data["vom"]),
                     ),
@@ -1498,7 +1500,7 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
                 set_operation_costs!(
                     tech,
                     opex,
-                    (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD),
+                    (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD),
                 )
                 set_capital_costs!(tech, capex, (x_unit=u"MW", y_unit=USD))
             else
@@ -1514,7 +1516,8 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
             end
         elseif !is_new(tech)
             if haskey(cost_data, "fuel_price")
-                units = (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD)
+                units =
+                    (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD)
                 ops = get_operation_costs(tech, units)
                 fixed = get_fixed_cost(tech, units)
                 vom = get_variable_cost(tech, units)
@@ -1526,19 +1529,24 @@ function deserialize_portfolio_timeseries!(portfolio::Portfolio, stmts::Dict)
                 end
                 set_variable_operation_cost!(
                     ops,
-                    FuelCurve(
+                    EnergyInputCurve(
                         get_value_curve(get_variable_operation_cost(ops)),
+                        IS.NaturalUnit(),
                         MMBtu,
-                        get_fuel_cost(tech, units),
-                        IS.get_startup_fuel_offtake(get_variable_operation_cost(ops)),
+                        get_energy_input_cost(tech, units),
+                        USD / MMBtu,
+                        IS.get_startup_energy_input_offtake(
+                            get_variable_operation_cost(ops),
+                        ),
                         vom,
+                        IS.get_energy_input_type(get_variable_operation_cost(ops)),
                     ),
                 )
                 set_fixed!(ops, fixed)
                 set_operation_costs!(
                     tech,
                     ops,
-                    (energy_unit=u"MW" * u"hr", fuel_unit=MMBtu, currency_unit=USD),
+                    (energy_unit=u"MW" * u"hr", energy_input_unit=MMBtu, currency_unit=USD),
                 )
             end
         end

@@ -171,7 +171,7 @@ export get_existing_capacity_mwh
 export get_retrofit_capacity_mw
 export is_new
 export get_heat_rate
-export get_fuel_cost
+export get_energy_input_cost
 export get_variable_cost
 export get_variable_cost_charge
 export get_variable_cost_discharge

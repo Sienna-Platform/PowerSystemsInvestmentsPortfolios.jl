@@ -70,9 +70,9 @@ _scale_tier_prices(curve::IS.IncrementalCurve, k) = IncrementalCurve(
 )
 
 # ---- Operating costs ----
-# Cost and fuel curves carry their own units (a power basis, and a FuelCurve's fuel unit),
+# Cost and fuel curves carry their own units (a power basis, and a EnergyInputCurve's fuel unit),
 # so they are not rescaled like plain value curves. A portfolio has no base power, so every
-# curve must be in natural units; the only conversion is of the fuel of a FuelCurve.
+# curve must be in natural units; the only conversion is of the fuel of a EnergyInputCurve.
 
 _fields(cost) = (getfield(cost, f) for f in fieldnames(typeof(cost)))
 
@@ -121,31 +121,46 @@ end
 
 convert_fuel_units(curve::IS.CostCurve, ::Unitful.Units) = curve
 
-function convert_fuel_units(curve::IS.FuelCurve, units::Unitful.Units)
-    from = IS.get_fuel_units(curve)
-    from == units && return curve
-    if !isnothing(IS.get_fuel_cost_time_series(curve))
+function convert_fuel_units(curve::IS.EnergyInputCurve, units::Unitful.Units)
+    from = IS.get_energy_input_units(curve)
+    from == units && IS.get_energy_input_cost_units(curve) == USD / units && return curve
+    if !isnothing(IS.get_energy_input_cost_time_series(curve))
         throw(
             ArgumentError(
-                "The fuel of a FuelCurve priced by a time series cannot be converted.",
+                "The fuel of a EnergyInputCurve priced by a time series cannot be converted.",
             ),
         )
     end
-    # Fuel scales with the fuel unit; the power and energy axes do not change
+    # Fuel scales with the fuel unit; the power and energy axes do not change. The price is
+    # restated in USD per the new unit, whatever unit it was given in.
     ky = Unitful.ustrip(Unitful.uconvert(units, 1.0 * from))
-    return FuelCurve(;
+    price = IS.get_energy_input_cost(curve) * IS.get_energy_input_cost_units(curve)
+    return EnergyInputCurve(;
         value_curve=scale_axes(get_value_curve(curve), 1.0, ky),
-        fuel_units=units,
-        fuel_cost=IS.get_fuel_cost(curve) / ky,
-        startup_fuel_offtake=scale_axes(IS.get_startup_fuel_offtake(curve), 1.0, ky),
+        energy_input_units=units,
+        energy_input_cost=Unitful.ustrip(Unitful.uconvert(USD / units, price)),
+        energy_input_cost_units=USD / units,
+        startup_energy_input_offtake=scale_axes(
+            IS.get_startup_energy_input_offtake(curve),
+            1.0,
+            ky,
+        ),
         vom_cost=IS.get_vom_cost(curve),
+        energy_input_type=IS.get_energy_input_type(curve),
     )
 end
 
 function convert_fuel_units(cost::PSY.OperationalCost, units::Unitful.Units)
-    needs_conversion(x) = x isa IS.FuelCurve && IS.get_fuel_units(x) != units
+    needs_conversion(x) =
+        x isa IS.EnergyInputCurve && (
+            IS.get_energy_input_units(x) != units ||
+            IS.get_energy_input_cost_units(x) != USD / units
+        )
     any(needs_conversion, _fields(cost)) || return cost
     return typeof(cost)(
-        (x isa IS.FuelCurve ? convert_fuel_units(x, units) : x for x in _fields(cost))...,
+        (
+            x isa IS.EnergyInputCurve ? convert_fuel_units(x, units) : x for
+            x in _fields(cost)
+        )...,
     )
 end

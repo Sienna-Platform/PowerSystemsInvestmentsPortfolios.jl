@@ -1,4 +1,4 @@
-# USD and MMBtu come from InfrastructureSystems, which defines them for CostCurve and FuelCurve.
+# USD and MMBtu come from InfrastructureSystems, which defines them for CostCurve and EnergyInputCurve.
 using InfrastructureSystems.CommodityUnits: USD, MMBtu
 
 # Energy, with SI prefixes (kWh, MWh, GWh, ...); Unitful itself spells energy as W*hr

@@ -78,14 +78,25 @@ _power_units_to_string(units, cost::ProductionVariableCostCurve) = error(
     "must be in natural units.",
 )
 
-function _fuel_units_to_wire(cost::FuelCurve)
-    units = IS.get_fuel_units(cost)
+function _fuel_units_to_wire(cost::EnergyInputCurve)
+    units = IS.get_energy_input_units(cost)
     for (name, wire_units) in WIRE_FUEL_UNITS
-        wire_units == units && return PC.FuelUnit(name)
+        wire_units == units && return PC.EnergyInputUnit(name)
     end
     return error(
-        "cannot export a FuelCurve in $units: the document states fuel in " *
+        "cannot export a EnergyInputCurve in $units: the document states fuel in " *
         "$(join(sort!(collect(keys(WIRE_FUEL_UNITS))), " or ")).",
+    )
+end
+
+function _fuel_price_units_to_wire(cost::EnergyInputCurve)
+    units = IS.get_energy_input_cost_units(cost)
+    for (name, wire_units) in WIRE_FUEL_UNITS
+        USD / wire_units == units && return PC.EnergyInputUnit(name)
+    end
+    return error(
+        "cannot export a EnergyInputCurve priced in $units: the document states the price in " *
+        "USD per $(join(sort!(collect(keys(WIRE_FUEL_UNITS))), " or ")).",
     )
 end
 
@@ -218,11 +229,12 @@ function convert_cost_to_openapi(curve::TimeSeriesAverageRateCurve)
     )
 end
 
-# ── fuel_cost: PSY splits it into `fuel_cost`/`fuel_cost_time_series` — exactly one set ──
+# ── energy_input_cost: PSY splits it into `energy_input_cost`/`energy_input_cost_time_series` — exactly one set ──
 
-_fuel_cost_time_series_id(fuel_cost) = _key_association_id(fuel_cost)
+_energy_input_cost_time_series_id(energy_input_cost) =
+    _key_association_id(energy_input_cost)
 
-# ── ProductionVariableCostCurve: CostCurve / FuelCurve ─────────────────────────
+# ── ProductionVariableCostCurve: CostCurve / EnergyInputCurve ─────────────────────────
 
 function convert_cost_to_openapi(cost::CostCurve)
     return PC.CostCurve(;
@@ -232,14 +244,18 @@ function convert_cost_to_openapi(cost::CostCurve)
     )
 end
 
-function convert_cost_to_openapi(cost::FuelCurve)
-    return PC.FuelCurve(;
+function convert_cost_to_openapi(cost::EnergyInputCurve)
+    return PC.EnergyInputCurve(;
         power_units=_power_units_to_string(get_power_units(cost), cost),
         value_curve=PC.ValueCurve(convert_cost_to_openapi(get_value_curve(cost))),
-        fuel_cost=IS.get_fuel_cost(cost),
-        fuel_units=_fuel_units_to_wire(cost),
-        fuel_cost_time_series=_fuel_cost_time_series_id(IS.get_fuel_cost_time_series(cost)),
+        energy_input_cost=IS.get_energy_input_cost(cost),
+        energy_input_units=_fuel_units_to_wire(cost),
+        energy_input_cost_units=_fuel_price_units_to_wire(cost),
+        energy_input_cost_time_series=_fuel_cost_time_series_id(
+            IS.get_energy_input_cost_time_series(cost),
+        ),
         vom_cost=convert_cost_to_openapi(get_vom_cost(cost)),
+        energy_input_type=PC.EnergyInputType(string(IS.get_energy_input_type(cost))),
     )
 end
 
