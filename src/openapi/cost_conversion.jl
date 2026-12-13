@@ -256,11 +256,23 @@ function convert_cost(c::PC.CostCurve)
     )
 end
 
-# The fuel units a document can state (the schema's `EnergyInputUnit` enum)
-const WIRE_FUEL_UNITS = Dict("MMBTU" => MMBtu, "GJ" => u"GJ")
+# The schema's unit vocabulary strings for an EnergyInputCurve's energy and price.
+const WIRE_FUEL_UNITS = Dict(
+    "MMBtu" => MMBtu,
+    "GJ" => u"GJ",
+    "m3" => u"m^3",
+    "km3" => u"km^3",
+    "L" => u"L",
+)
+const WIRE_FUEL_PRICE_UNITS = Dict(
+    "USD/MMBtu" => USD / MMBtu,
+    "USD/GJ" => USD / u"GJ",
+    "USD/m3" => USD / u"m^3",
+    "USD/L" => USD / u"L",
+)
 
 function _fuel_units(f::PC.EnergyInputCurve)
-    units = f.energy_input_units.value
+    units = f.energy_input_units
     haskey(WIRE_FUEL_UNITS, units) && return WIRE_FUEL_UNITS[units]
     throw(
         ArgumentError(
@@ -270,19 +282,25 @@ function _fuel_units(f::PC.EnergyInputCurve)
     )
 end
 
-# The price is USD per one wire energy unit; the wire names only that unit.
 function _fuel_price_units(f::PC.EnergyInputCurve)
-    units = f.energy_input_cost_units.value
-    haskey(WIRE_FUEL_UNITS, units) && return USD / WIRE_FUEL_UNITS[units]
+    units = f.energy_input_cost_units
+    haskey(WIRE_FUEL_PRICE_UNITS, units) && return WIRE_FUEL_PRICE_UNITS[units]
     throw(
         ArgumentError(
             "convert_cost: EnergyInputCurve.energy_input_cost_units is $units; expected one of " *
-            "$(join(sort!(collect(keys(WIRE_FUEL_UNITS))), ", "))",
+            "$(join(sort!(collect(keys(WIRE_FUEL_PRICE_UNITS))), ", "))",
         ),
     )
 end
 
+# The wire price is a number or a time series reference; PSY keeps them in two fields.
+_fuel_price_fields(price::Float64) = (price, nothing)
+_fuel_price_fields(ref::PC.ScalarTimeSeriesReference) =
+    (nothing, IS.get_time_series_key(_current_import_store(), ref.association_id))
+
 function convert_cost(f::PC.EnergyInputCurve)
+    energy_input_cost, energy_input_cost_time_series =
+        _fuel_price_fields(f.energy_input_cost.value)
     return EnergyInputCurve(;
         value_curve=convert_value_curve(
             _require(f.value_curve, "EnergyInputCurve.value_curve"),
@@ -290,9 +308,8 @@ function convert_cost(f::PC.EnergyInputCurve)
         power_units=_power_units_marker(f.power_units),
         energy_input_units=_fuel_units(f),
         energy_input_cost_units=_fuel_price_units(f),
-        energy_input_cost=convert_cost(
-            _require(f.energy_input_cost, "EnergyInputCurve.energy_input_cost"),
-        ),
+        energy_input_cost=energy_input_cost,
+        energy_input_cost_time_series=energy_input_cost_time_series,
         startup_energy_input_offtake=_startup_fuel_offtake(f.startup_energy_input_offtake),
         vom_cost=_vom_cost(f.vom_cost),
         energy_input_type=_energy_input_type_from_wire(f.energy_input_type),

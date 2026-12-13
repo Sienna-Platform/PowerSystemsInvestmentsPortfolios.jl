@@ -81,7 +81,7 @@ _power_units_to_string(units, cost::ProductionVariableCostCurve) = error(
 function _fuel_units_to_wire(cost::EnergyInputCurve)
     units = IS.get_energy_input_units(cost)
     for (name, wire_units) in WIRE_FUEL_UNITS
-        wire_units == units && return PC.EnergyInputUnit(name)
+        wire_units == units && return name
     end
     return error(
         "cannot export a EnergyInputCurve in $units: the document states fuel in " *
@@ -91,12 +91,12 @@ end
 
 function _fuel_price_units_to_wire(cost::EnergyInputCurve)
     units = IS.get_energy_input_cost_units(cost)
-    for (name, wire_units) in WIRE_FUEL_UNITS
-        USD / wire_units == units && return PC.EnergyInputUnit(name)
+    for (name, wire_units) in WIRE_FUEL_PRICE_UNITS
+        wire_units == units && return name
     end
     return error(
         "cannot export a EnergyInputCurve priced in $units: the document states the price in " *
-        "USD per $(join(sort!(collect(keys(WIRE_FUEL_UNITS))), " or ")).",
+        "$(join(sort!(collect(keys(WIRE_FUEL_PRICE_UNITS))), " or ")).",
     )
 end
 
@@ -229,10 +229,13 @@ function convert_cost_to_openapi(curve::TimeSeriesAverageRateCurve)
     )
 end
 
-# ── energy_input_cost: PSY splits it into `energy_input_cost`/`energy_input_cost_time_series` — exactly one set ──
+# ── energy_input_cost: the fixed price or time series key, one wire field ──
 
-_energy_input_cost_time_series_id(energy_input_cost) =
-    _key_association_id(energy_input_cost)
+_fuel_price_to_wire(price::Real, ::Nothing) =
+    PC.EnergyInputCurveEnergyInputCost(Float64(price))
+_fuel_price_to_wire(::Nothing, key::IS.TimeSeriesKey) = PC.EnergyInputCurveEnergyInputCost(
+    PC.ScalarTimeSeriesReference(; association_id=_key_association_id(key)),
+)
 
 # ── ProductionVariableCostCurve: CostCurve / EnergyInputCurve ─────────────────────────
 
@@ -248,12 +251,12 @@ function convert_cost_to_openapi(cost::EnergyInputCurve)
     return PC.EnergyInputCurve(;
         power_units=_power_units_to_string(get_power_units(cost), cost),
         value_curve=PC.ValueCurve(convert_cost_to_openapi(get_value_curve(cost))),
-        energy_input_cost=IS.get_energy_input_cost(cost),
-        energy_input_units=_fuel_units_to_wire(cost),
-        energy_input_cost_units=_fuel_price_units_to_wire(cost),
-        energy_input_cost_time_series=_fuel_cost_time_series_id(
+        energy_input_cost=_fuel_price_to_wire(
+            IS.get_energy_input_cost(cost),
             IS.get_energy_input_cost_time_series(cost),
         ),
+        energy_input_units=_fuel_units_to_wire(cost),
+        energy_input_cost_units=_fuel_price_units_to_wire(cost),
         vom_cost=convert_cost_to_openapi(get_vom_cost(cost)),
         energy_input_type=PC.EnergyInputType(string(IS.get_energy_input_type(cost))),
     )
