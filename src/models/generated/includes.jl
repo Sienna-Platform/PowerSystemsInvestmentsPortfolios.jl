@@ -89,6 +89,7 @@ export get_shift_efficiency
 export get_start_fuel_mmbtu_per_mw
 export get_start_node
 export get_start_region
+export get_storage_level_limits
 export get_storage_tech
 export get_storage_technology
 export get_supply_technology
@@ -173,6 +174,7 @@ export set_shift_efficiency!
 export set_start_fuel_mmbtu_per_mw!
 export set_start_node!
 export set_start_region!
+export set_storage_level_limits!
 export set_storage_tech!
 export set_storage_technology!
 export set_supply_technology!

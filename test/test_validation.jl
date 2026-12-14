@@ -43,6 +43,31 @@
     )
     @test isnothing(get_technology(typeof(invalid_duration), port, "invalid_duration"))
 
+    for (name, level_limits, message) in (
+        (
+            "descending_level",
+            (min=0.6, max=0.4),
+            r"Storage level limits must be in ascending order",
+        ),
+        (
+            "level_above_one",
+            (min=0.0, max=1.2),
+            r"Storage maximum level must be in \[0, 1\]",
+        ),
+    )
+        storage = StorageTechnology{PSY.EnergyReservoirStorage}(;
+            storage_defaults...,
+            name=name,
+            region=PSY.Topology[attached_region],
+            storage_level_limits=level_limits,
+        )
+        @test_logs(
+            (:error, message),
+            min_level = Logging.Error,
+            @test_throws(IS.InvalidValue, add_technology!(port, storage)),
+        )
+    end
+
     detached_region =
         PSY.Area(; input_basis=u"CU", name="detached_region", base_power=100.0)
     invalid_region = StorageTechnology{PSY.EnergyReservoirStorage}(;

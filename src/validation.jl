@@ -95,6 +95,12 @@ end
 function _validate_storage_fields(technology::StorageTechnology)
     is_valid = true
 
+    level_limits = get_storage_level_limits(technology)
+    is_valid &=
+        _validate_nonnegative_limits(technology, level_limits, "Storage level limits")
+    is_valid &= _validate_fraction(technology, level_limits.min, "Storage minimum level")
+    is_valid &= _validate_fraction(technology, level_limits.max, "Storage maximum level")
+
     is_valid &= _validate_nonnegative_limits(
         technology,
         get_duration_limits(technology, u"NU"),

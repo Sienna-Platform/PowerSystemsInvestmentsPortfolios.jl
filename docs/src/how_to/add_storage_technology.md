@@ -78,20 +78,21 @@ hardware are the same, set only the energy and discharge curves.
 
 ## Key fields
 
-| Field                       | Type                         | Description                                                   |
-|:--------------------------- |:---------------------------- |:------------------------------------------------------------- |
-| `capital_costs`             | [`StorageCapitalCost`](@ref) | Charge, discharge, energy, and interconnection costs          |
-| `operation_costs`           | `PSY.StorageCost`            | Charge/discharge variable costs and fixed O&M                 |
-| `capacity_limits_energy`    | `MinMax` or `Dict`           | Minimum and maximum energy capacity in MWh                    |
-| `capacity_limits_discharge` | `MinMax` or `Dict`           | Minimum and maximum discharge capacity in MW                  |
-| `capacity_limits_charge`    | `MinMax` or `Dict`           | Minimum and maximum charge capacity in MW                     |
-| `duration_limits`           | `MinMax`                     | Allowed ratio of energy to discharge capacity, in minutes     |
-| `efficiency`                | `InOut`                      | Charge (`in`) and discharge (`out`) efficiency, fractions     |
-| `losses`                    | `Float64`                    | Self-discharge, fraction of stored energy per hour            |
-| `unit_size_energy`          | `Float64`                    | Size of each energy unit for discrete investment, MWh         |
-| `unit_size_discharge`       | `Float64`                    | Size of each discharge unit for discrete investment, MW       |
-| `unit_size_charge`          | `Union{Nothing, Float64}`    | Size of each charge unit; `nothing` when not sized separately |
-| `storage_tech`              | `StorageTech`                | Storage technology (e.g. `StorageTech.LIB`)                   |
+| Field                       | Type                         | Description                                                     |
+|:--------------------------- |:---------------------------- |:--------------------------------------------------------------- |
+| `capital_costs`             | [`StorageCapitalCost`](@ref) | Charge, discharge, energy, and interconnection costs            |
+| `operation_costs`           | `PSY.StorageCost`            | Charge/discharge variable costs and fixed O&M                   |
+| `capacity_limits_energy`    | `MinMax` or `Dict`           | Minimum and maximum energy capacity in MWh                      |
+| `capacity_limits_discharge` | `MinMax` or `Dict`           | Minimum and maximum discharge capacity in MW                    |
+| `capacity_limits_charge`    | `MinMax` or `Dict`           | Minimum and maximum charge capacity in MW                       |
+| `duration_limits`           | `MinMax`                     | Allowed ratio of energy to discharge capacity, in minutes       |
+| `efficiency`                | `InOut`                      | Charge (`in`) and discharge (`out`) efficiency, fractions       |
+| `storage_level_limits`      | `MinMax`                     | Minimum and maximum storage level, fractions of energy capacity |
+| `losses`                    | `Float64`                    | Self-discharge, fraction of stored energy per hour              |
+| `unit_size_energy`          | `Float64`                    | Size of each energy unit for discrete investment, MWh           |
+| `unit_size_discharge`       | `Float64`                    | Size of each discharge unit for discrete investment, MW         |
+| `unit_size_charge`          | `Union{Nothing, Float64}`    | Size of each charge unit; `nothing` when not sized separately   |
+| `storage_tech`              | `StorageTech`                | Storage technology (e.g. `StorageTech.LIB`)                     |
 
 See [`StorageTechnology`](@ref) for the complete list of fields and their defaults.
 

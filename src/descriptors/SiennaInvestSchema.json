@@ -427,6 +427,12 @@
           "default": "(in=1, out=1)"
         },
         {
+          "name": "storage_level_limits",
+          "type": "MinMax",
+          "description": "Minimum and maximum storage level as fractions of the energy capacity",
+          "default": "(min=0.0, max=1.0)"
+        },
+        {
           "name": "losses",
           "type": "Float64",
           "description": "Self-discharge of storage (fraction of energy stored per hour)",

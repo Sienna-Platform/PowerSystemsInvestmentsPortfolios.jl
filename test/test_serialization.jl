@@ -346,6 +346,7 @@ function _build_wide_roundtrip_portfolio()
         ),
         duration_limits=(min=1.0, max=8.0),
         efficiency=(in=0.95, out=0.9),
+        storage_level_limits=(min=0.1, max=0.9),
         losses=0.01,
         lifetime=15,
         financial_data=financial_data,
