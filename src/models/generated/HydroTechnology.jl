@@ -46,7 +46,7 @@ Candidate hydro generation technology for a region: a turbine (run-of-river or e
 - `capacity_limits::Union{MinMax, Dict{PSY.Topology, MinMax}}`: (default: `(min = 0.0, max = 1e8)`) Minimum and maximum allowable installed turbine capacity for a technology (MW)
 - `outage_factor::OutageFactors`: (default: `(planned = 0.0, forced = 0.0)`) Planned and forced outage factors for a technology, each a fraction of total availability.
 - `min_outflow_fraction::Float64`: (default: `0.0`) Minimum generation plus spillage as a fraction of installed turbine capacity
-- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum decrease and increase in output between operation periods. Units: MW/min.
+- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum increase and decrease in output per minute, as fractions of installed turbine capacity. Units: 1/min.
 - `reservoir_duration_limits::MinMax`: (default: `(min=0.0, max=0.0)`) Minimum and maximum reservoir energy per MW of turbine capacity; equal bounds fix the reservoir size and a range lets the model size it (minutes). Units: min.
 - `reservoir_level_limits::MinMax`: (default: `(min=0.0, max=1.0)`) Minimum and maximum reservoir level as fractions of the reservoir size
 - `initial_reservoir_level::Float64`: (default: `0.0`) Initial reservoir level as a fraction of the reservoir size
@@ -83,7 +83,7 @@ mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
     outage_factor::OutageFactors
     "Minimum generation plus spillage as a fraction of installed turbine capacity"
     min_outflow_fraction::Float64
-    "Maximum decrease and increase in output between operation periods. Units: MW/min."
+    "Maximum increase and decrease in output per minute, as fractions of installed turbine capacity. Units: 1/min."
     ramp_limits::UpDown
     "Minimum and maximum reservoir energy per MW of turbine capacity; equal bounds fix the reservoir size and a range lets the model size it (minutes). Units: min."
     reservoir_duration_limits::MinMax
@@ -157,10 +157,10 @@ get_outage_factor(value::HydroTechnology) = value.outage_factor
 """Get [`HydroTechnology`](@ref) `min_outflow_fraction`."""
 get_min_outflow_fraction(value::HydroTechnology) = value.min_outflow_fraction
 """Get [`HydroTechnology`](@ref) `ramp_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_ramp_limits_unitful`](@ref)."""
-get_ramp_limits(value::HydroTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:mw_per_min), units))
+get_ramp_limits(value::HydroTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:per_min), units))
 """Get [`HydroTechnology`](@ref) `ramp_limits` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_ramp_limits`](@ref)."""
-get_ramp_limits_unitful(value::HydroTechnology, units) = get_value(value, Val(:ramp_limits), Val(:mw_per_min), units)
-get_ramp_limits(value::HydroTechnology) = _units_arg_required(get_ramp_limits, Val(:mw_per_min))
+get_ramp_limits_unitful(value::HydroTechnology, units) = get_value(value, Val(:ramp_limits), Val(:per_min), units)
+get_ramp_limits(value::HydroTechnology) = _units_arg_required(get_ramp_limits, Val(:per_min))
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits_unitful), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
 """Get [`HydroTechnology`](@ref) `reservoir_duration_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_reservoir_duration_limits_unitful`](@ref)."""
@@ -219,7 +219,7 @@ set_outage_factor!(value::HydroTechnology, val) = value.outage_factor = val
 """Set [`HydroTechnology`](@ref) `min_outflow_fraction`."""
 set_min_outflow_fraction!(value::HydroTechnology, val) = value.min_outflow_fraction = val
 """Set [`HydroTechnology`](@ref) `ramp_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
-set_ramp_limits!(value::HydroTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:mw_per_min))
+set_ramp_limits!(value::HydroTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:per_min))
 """Set [`HydroTechnology`](@ref) `reservoir_duration_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
 set_reservoir_duration_limits!(value::HydroTechnology, val) = value.reservoir_duration_limits = set_value(value, Val(:reservoir_duration_limits), val, Val(:min))
 """Set [`HydroTechnology`](@ref) `reservoir_level_limits`."""

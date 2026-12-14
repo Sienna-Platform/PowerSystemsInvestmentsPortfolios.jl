@@ -47,7 +47,7 @@ Candidate generation technology for a region. Can represent either a thermal or 
 - `capacity_limits::Union{MinMax, Dict{PSY.Topology, MinMax}}`: (default: `(min = 0.0, max = 1e8)`) Minimum and maximum allowable installed capacity for a technology (MW)
 - `outage_factor::OutageFactors`: (default: `(planned = 0.0, forced = 0.0)`) Planned and forced outage factors for a technology, each a fraction of total availability.
 - `min_generation_fraction::Float64`: (default: `0.0`) Minimum generation as a fraction of total capacity
-- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum decrease and increase in output between operation periods. Fraction of nameplate capacity per hour
+- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum increase and decrease in output per minute, as fractions of installed capacity. Units: 1/min.
 - `time_limits::UpDown`: (default: `(up=60.0, down=60.0)`) Minimum amount of time a resource has to stay in the committed or shutdown state (minutes). Units: min.
 - `start_fuel_mmbtu_per_mw::Float64`: (default: `0.0`) Startup fuel use per MW of nameplate capacity of each generator (MMBTU/MW per start)
 - `lifetime::Int`: (default: `100`) Maximum number of years a technology can be active once installed (years)
@@ -85,7 +85,7 @@ mutable struct SupplyTechnology{T <: PSY.Generator} <: GenerationTechnology
     outage_factor::OutageFactors
     "Minimum generation as a fraction of total capacity"
     min_generation_fraction::Float64
-    "Maximum decrease and increase in output between operation periods. Fraction of nameplate capacity per hour"
+    "Maximum increase and decrease in output per minute, as fractions of installed capacity. Units: 1/min."
     ramp_limits::UpDown
     "Minimum amount of time a resource has to stay in the committed or shutdown state (minutes). Units: min."
     time_limits::UpDown
@@ -152,10 +152,10 @@ get_outage_factor(value::SupplyTechnology) = value.outage_factor
 """Get [`SupplyTechnology`](@ref) `min_generation_fraction`."""
 get_min_generation_fraction(value::SupplyTechnology) = value.min_generation_fraction
 """Get [`SupplyTechnology`](@ref) `ramp_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_ramp_limits_unitful`](@ref)."""
-get_ramp_limits(value::SupplyTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:mw_per_min), units))
+get_ramp_limits(value::SupplyTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:per_min), units))
 """Get [`SupplyTechnology`](@ref) `ramp_limits` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_ramp_limits`](@ref)."""
-get_ramp_limits_unitful(value::SupplyTechnology, units) = get_value(value, Val(:ramp_limits), Val(:mw_per_min), units)
-get_ramp_limits(value::SupplyTechnology) = _units_arg_required(get_ramp_limits, Val(:mw_per_min))
+get_ramp_limits_unitful(value::SupplyTechnology, units) = get_value(value, Val(:ramp_limits), Val(:per_min), units)
+get_ramp_limits(value::SupplyTechnology) = _units_arg_required(get_ramp_limits, Val(:per_min))
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits), ::Type{SupplyTechnology{T}}) where {T <: PSY.Generator} = u"NU"
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits_unitful), ::Type{SupplyTechnology{T}}) where {T <: PSY.Generator} = u"NU"
 """Get [`SupplyTechnology`](@ref) `time_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_time_limits_unitful`](@ref)."""
@@ -217,7 +217,7 @@ set_outage_factor!(value::SupplyTechnology, val) = value.outage_factor = val
 """Set [`SupplyTechnology`](@ref) `min_generation_fraction`."""
 set_min_generation_fraction!(value::SupplyTechnology, val) = value.min_generation_fraction = val
 """Set [`SupplyTechnology`](@ref) `ramp_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
-set_ramp_limits!(value::SupplyTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:mw_per_min))
+set_ramp_limits!(value::SupplyTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:per_min))
 """Set [`SupplyTechnology`](@ref) `time_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
 set_time_limits!(value::SupplyTechnology, val) = value.time_limits = set_value(value, Val(:time_limits), val, Val(:min))
 """Set [`SupplyTechnology`](@ref) `start_fuel_mmbtu_per_mw` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""

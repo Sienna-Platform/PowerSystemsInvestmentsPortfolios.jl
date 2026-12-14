@@ -59,7 +59,7 @@ natural_unit(::OPSTimeCategory) = u"hr"
 natural_unit(::INVTimeCategory) = u"yr"
 natural_unit(::MinuteTimeCategory) = u"minute"
 natural_unit(::EnergyCategory) = natural_unit(POWER) * natural_unit(OPS_TIME)
-natural_unit(::RampingCategory) = u"MW/minute"
+natural_unit(::RampingCategory) = u"minute^-1"
 
 natural_unit(::PowerCostCategory) = USD / u"MW"
 natural_unit(::EnergyCostCategory) = USD / (u"MW" * u"hr")
@@ -196,4 +196,4 @@ _unit_category(::Val{:mmbtu_per_mw}) = FUEL_CONSUMPTION_POWER
 _unit_category(::Val{:mt}) = EMISSIONS_MASS
 _unit_category(::Val{:usd_per_t}) = EMISSIONS_COST
 _unit_category(::Val{:mt_per_mwh}) = EMISSIONS_ENERGY
-_unit_category(::Val{:mw_per_min}) = RAMPING
+_unit_category(::Val{:per_min}) = RAMPING
