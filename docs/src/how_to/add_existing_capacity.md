@@ -30,7 +30,8 @@ get_existing_capacity_mw(portfolio, ccgt) # sum of the ratings of gas_1 and gas_
 ```
 
 For a [`StorageTechnology`](@ref), [`get_existing_capacity_mwh`](@ref) returns the existing
-energy capacity as well.
+energy capacity as well, and [`get_existing_charge_capacity_mw`](@ref) the existing charge
+capacity.
 
 ## Retirement
 

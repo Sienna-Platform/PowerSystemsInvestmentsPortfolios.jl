@@ -99,6 +99,7 @@ end
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
     # new storage → 0
     @test get_existing_capacity_mwh(p_5bus, storage) == 0.0
+    @test get_existing_charge_capacity_mw(p_5bus, storage) == 0.0
 end
 
 @testset "existing storage capacity" begin
@@ -131,6 +132,7 @@ end
         ExistingDevices(; existing_devices=[PSY.get_name(battery)]),
     )
     @test get_existing_capacity_mw(p, storage) == 200.0
+    @test get_existing_charge_capacity_mw(p, storage) == 200.0
     @test get_existing_capacity_mwh(p, storage) == 400.0
 end
 

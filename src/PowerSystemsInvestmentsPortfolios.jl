@@ -170,6 +170,7 @@ export show_region_topology_table
 
 export get_existing_capacity_mw
 export get_existing_capacity_mwh
+export get_existing_charge_capacity_mw
 export get_retrofit_capacity_mw
 export is_new
 export get_heat_rate
