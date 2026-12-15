@@ -83,7 +83,10 @@ function get_existing_charge_capacity_mw(
     p::Portfolio,
     t::Union{StorageTechnology, HydroTechnology{PSY.HydroPumpTurbine}},
 )
-    return sum(_existing_charge_capacity_mw(c) for c in _existing_components(p, t); init=0.0)
+    return sum(
+        _existing_charge_capacity_mw(c) for c in _existing_components(p, t);
+        init=0.0,
+    )
 end
 
 _existing_charge_capacity_mw(device::PSY.Storage) =
