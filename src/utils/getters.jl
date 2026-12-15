@@ -68,22 +68,28 @@ function get_existing_capacity_mw(
 end
 
 """
-Calculates the existing charge capacity (in MW) of a StorageTechnology: the sum of the maximum
-input power of its existing devices. Technology must have an ExistingDevices supplemental
-attribute attached to it to be non-zero. See [`get_existing_capacity_mw`](@ref) for the
-existing discharge capacity.
+Calculates the existing charge capacity (in MW) of a StorageTechnology or pumped hydro
+HydroTechnology: the sum of the maximum input (pump) power of its existing devices. Technology
+must have an ExistingDevices supplemental attribute attached to it to be non-zero. See
+[`get_existing_capacity_mw`](@ref) for the existing discharge (turbine) capacity.
 
 # Arguments
 
   - `p::Portfolio`: The portfolio containing the base system and technology
-  - `t::StorageTechnology`: The storage technology to get existing charge capacity
+  - `t::Union{StorageTechnology, HydroTechnology{PSY.HydroPumpTurbine}}`: The technology to get
+    existing charge capacity
 """
-function get_existing_charge_capacity_mw(p::Portfolio, t::StorageTechnology)
-    return sum(
-        PSY.get_input_active_power_limits(c, u"MW").max for c in _existing_components(p, t);
-        init=0.0,
-    )
+function get_existing_charge_capacity_mw(
+    p::Portfolio,
+    t::Union{StorageTechnology, HydroTechnology{PSY.HydroPumpTurbine}},
+)
+    return sum(_existing_charge_capacity_mw(c) for c in _existing_components(p, t); init=0.0)
 end
+
+_existing_charge_capacity_mw(device::PSY.Storage) =
+    PSY.get_input_active_power_limits(device, u"MW").max
+_existing_charge_capacity_mw(device::PSY.HydroPumpTurbine) =
+    PSY.get_active_power_limits_pump(device, u"MW").max
 
 # Base system components listed by the ExistingDevices attribute of a technology
 function _existing_components(p::Portfolio, t::Technology)
