@@ -239,6 +239,7 @@ function convert_cost_to_openapi(cost::FuelCurve)
         fuel_cost=IS.get_fuel_cost(cost),
         fuel_units=_fuel_units_to_wire(cost),
         fuel_cost_time_series=_fuel_cost_time_series_id(IS.get_fuel_cost_time_series(cost)),
+        startup_fuel_offtake=convert_cost_to_openapi(IS.get_startup_fuel_offtake(cost)),
         vom_cost=convert_cost_to_openapi(get_vom_cost(cost)),
     )
 end

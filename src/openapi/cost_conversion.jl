@@ -311,12 +311,23 @@ function _fuel_units(f::PC.FuelCurve)
     )
 end
 
+"""
+`fuel_cost` and `fuel_cost_time_series` are exclusive: a fixed price, or the association id of
+a price series, resolved against the store bound for the import.
+"""
+_fuel_cost_fields(fuel_cost, ::_NoWireValue) = (; fuel_cost=convert_cost(fuel_cost))
+_fuel_cost_fields(::_NoWireValue, id::Integer) =
+    (; fuel_cost_time_series=IS.get_time_series_key(_current_import_store(), id))
+_fuel_cost_fields(_, _) = error(
+    "convert_cost: a FuelCurve needs exactly one of fuel_cost and fuel_cost_time_series",
+)
+
 function convert_cost(f::PC.FuelCurve)
     return FuelCurve(;
         value_curve=convert_value_curve(_require(f.value_curve, "FuelCurve.value_curve")),
         power_units=_power_units_marker(f.power_units),
         fuel_units=_fuel_units(f),
-        fuel_cost=convert_cost(_require(f.fuel_cost, "FuelCurve.fuel_cost")),
+        _fuel_cost_fields(f.fuel_cost, f.fuel_cost_time_series)...,
         startup_fuel_offtake=_startup_fuel_offtake(f.startup_fuel_offtake),
         vom_cost=_vom_cost(f.vom_cost),
     )

@@ -319,6 +319,110 @@ end
     end
 end
 
+@testset "time series operating cost curves round trip" begin
+    port = build_portfolio()
+    thermal_type = SupplyTechnology{ThermalStandard}
+    cheap = PSIP.get_technology(thermal_type, port, "cheap_thermal")
+    expensive = PSIP.get_technology(thermal_type, port, "expensive_thermal")
+    storage =
+        PSIP.get_technology(StorageTechnology{EnergyReservoirStorage}, port, "test_storage")
+    series(technology, name, data) = PSIP.add_time_series!(
+        port,
+        technology,
+        SingleTimeSeries(;
+            name=name,
+            data=TimeArray([DateTime(2030), DateTime(2035)], data),
+            resolution=Year(5),
+        ),
+    )
+    thermal_cost(curve) = ThermalGenerationCost(;
+        variable_operation_cost=curve,
+        fixed=1.0,
+        start_up=0.0,
+        shut_down=0.0,
+    )
+
+    PSIP.set_operation_costs!(
+        cheap,
+        thermal_cost(
+            FuelCurve(
+                TimeSeriesLinearCurve(
+                    series(cheap, "heat_rate", LinearFunctionData.([10.0, 8.0])),
+                ),
+                PSIP.MMBtu,
+                series(cheap, "fuel_price", [3.0, 4.0]),
+                LinearCurve(20.0),
+                LinearCurve(1.5),
+            ),
+        ),
+    )
+    PSIP.set_operation_costs!(
+        expensive,
+        thermal_cost(
+            CostCurve(
+                TimeSeriesPiecewiseIncrementalCurve(
+                    series(
+                        expensive,
+                        "variable_cost",
+                        [
+                            PiecewiseStepData([0.0, 100.0, 200.0], [20.0, 25.0]),
+                            PiecewiseStepData([0.0, 100.0, 200.0], [16.0, 30.0]),
+                        ],
+                    ),
+                    nothing,
+                ),
+            ),
+        ),
+    )
+    storage_cost = PSIP.get_operation_costs(storage, u"NU")
+    set_charge_variable_cost!(
+        storage_cost,
+        CostCurve(
+            TimeSeriesLinearCurve(
+                series(storage, "charge_cost", LinearFunctionData.([1.0, 2.0])),
+            ),
+        ),
+    )
+    PSIP.set_operation_costs!(storage, storage_cost)
+
+    resolve(curve, technology) = [
+        get_function_data(IS.build_static_curve(curve, technology, DateTime(year))) for
+        year in (2030, 2035)
+    ]
+    function resolved_costs(p)
+        cheap_thermal = PSIP.get_technology(thermal_type, p, "cheap_thermal")
+        cheap_curve =
+            get_variable_operation_cost(PSIP.get_operation_costs(cheap_thermal, PSIP.MMBtu))
+        expensive_thermal = PSIP.get_technology(thermal_type, p, "expensive_thermal")
+        expensive_curve =
+            get_variable_operation_cost(PSIP.get_operation_costs(expensive_thermal, u"NU"))
+        battery = PSIP.get_technology(
+            StorageTechnology{EnergyReservoirStorage},
+            p,
+            "test_storage",
+        )
+        charge_curve = get_charge_variable_cost(PSIP.get_operation_costs(battery, u"NU"))
+        return (
+            resolve(get_value_curve(cheap_curve), cheap_thermal),
+            IS.get_time_series_values(
+                cheap_thermal,
+                get_fuel_cost_time_series(cheap_curve),
+            ),
+            IS.get_startup_fuel_offtake(cheap_curve),
+            get_vom_cost(cheap_curve),
+            resolve(get_value_curve(expensive_curve), expensive_thermal),
+            resolve(get_value_curve(charge_curve), battery),
+        )
+    end
+    before = resolved_costs(port)
+    mktempdir() do dir
+        for path in joinpath.(dir, ("costs", "costs.json", "costs.snp"))
+            PSIP.to_file(port, path; force=true)
+            @test resolved_costs(PSIP.from_file(path)) == before
+        end
+    end
+end
+
 # Tests the converters: a type that only holds defaults hides converter bugs, so the fixture
 # holds every document and attribute type with each value shape it can take.
 
