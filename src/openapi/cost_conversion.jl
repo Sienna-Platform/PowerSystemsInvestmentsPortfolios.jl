@@ -165,6 +165,47 @@ convert_value_curve(vc::PC.AverageRateCurve) = AverageRateCurve(
     _optional_from_wire(vc.input_at_zero),
 )
 
+# ── time-series FunctionData/ValueCurve: an `association_id` resolves to its
+# `TimeSeriesKey` in the store bound for the import ───────────────────────────────
+
+_time_series_key(id, what::AbstractString) =
+    IS.get_time_series_key(_current_import_store(), _require(id, "$what.association_id"))
+
+_optional_time_series_key(::_NoWireValue) = nothing
+_optional_time_series_key(id::Integer) = IS.get_time_series_key(_current_import_store(), id)
+
+convert_value_curve(fd::IC.TimeSeriesLinearFunctionData) =
+    TimeSeriesFunctionData{LinearFunctionData}(
+        _time_series_key(fd.association_id, "TimeSeriesLinearFunctionData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesQuadraticFunctionData) =
+    TimeSeriesFunctionData{QuadraticFunctionData}(
+        _time_series_key(fd.association_id, "TimeSeriesQuadraticFunctionData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesPiecewiseLinearData) =
+    TimeSeriesFunctionData{PiecewiseLinearData}(
+        _time_series_key(fd.association_id, "TimeSeriesPiecewiseLinearData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesPiecewiseStepData) =
+    TimeSeriesFunctionData{PiecewiseStepData}(
+        _time_series_key(fd.association_id, "TimeSeriesPiecewiseStepData"),
+    )
+
+convert_value_curve(vc::PC.TimeSeriesInputOutputCurve) = TimeSeriesInputOutputCurve(
+    convert_value_curve(vc.function_data),
+    _optional_from_wire(vc.input_at_zero),
+)
+convert_value_curve(vc::PC.TimeSeriesIncrementalCurve) = TimeSeriesIncrementalCurve(
+    convert_value_curve(vc.function_data),
+    _optional_time_series_key(vc.initial_input_association_id),
+    _optional_time_series_key(vc.input_at_zero_association_id),
+)
+convert_value_curve(vc::PC.TimeSeriesAverageRateCurve) = TimeSeriesAverageRateCurve(
+    convert_value_curve(vc.function_data),
+    _optional_time_series_key(vc.initial_input_association_id),
+    _optional_time_series_key(vc.input_at_zero_association_id),
+)
+
 # oneOf wrappers — `PC.ValueCurve` and every field-specific wrapper the platform models
 # generate for a curve-typed field (`PI.RetirementPotentialRetirementCost`, ...): unwrap to
 # the concrete variant above.

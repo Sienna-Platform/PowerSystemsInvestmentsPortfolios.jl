@@ -231,6 +231,94 @@ end
     end
 end
 
+@testset "time series capital cost curves round trip" begin
+    port = build_portfolio()
+    thermal_type = SupplyTechnology{ThermalStandard}
+    thermals = [
+        PSIP.get_technology(thermal_type, port, name) for
+        name in ("cheap_thermal", "expensive_thermal")
+    ]
+    wind = PSIP.get_technology(SupplyTechnology{RenewableDispatch}, port, "wind")
+    storage =
+        PSIP.get_technology(StorageTechnology{EnergyReservoirStorage}, port, "test_storage")
+    series(name, data) = SingleTimeSeries(;
+        name=name,
+        data=TimeArray([DateTime(2030), DateTime(2035)], data),
+        resolution=Year(5),
+    )
+
+    # One series shared by two technologies
+    keys = PSIP.add_time_series!(
+        port,
+        thermals,
+        series("capital_cost", LinearFunctionData.([1.2e6, 1.0e6])),
+    )
+    for (thermal, key) in zip(thermals, keys)
+        PSIP.set_capital_costs!(thermal, PSIP.CapitalCost(TimeSeriesLinearCurve(key), 35.0))
+    end
+    key = PSIP.add_time_series!(
+        port,
+        wind,
+        series(
+            "capital_cost",
+            [
+                PiecewiseStepData([0.0, 50.0, 150.0], [1.0e6, 1.6e6]),
+                PiecewiseStepData([0.0, 50.0, 150.0], [0.8e6, 1.3e6]),
+            ],
+        ),
+    )
+    PSIP.set_capital_costs!(
+        wind,
+        PSIP.CapitalCost(TimeSeriesPiecewiseIncrementalCurve(key, nothing), 0.0),
+    )
+    key = PSIP.add_time_series!(
+        port,
+        storage,
+        series("discharge_capital_cost", LinearFunctionData.([2.0e5, 1.0e5])),
+    )
+    PSIP.set_capital_costs!(
+        storage,
+        PSIP.StorageCapitalCost(;
+            charge_capital_cost=LinearCurve(0.0),
+            discharge_capital_cost=TimeSeriesLinearCurve(key),
+            energy_capital_cost=LinearCurve(25.0),
+            interconnection_cost=0.0,
+        ),
+    )
+
+    cases = (
+        (thermal_type, "cheap_thermal", c -> PSIP.get_capital_cost(c, u"NU")),
+        (thermal_type, "expensive_thermal", c -> PSIP.get_capital_cost(c, u"NU")),
+        (SupplyTechnology{RenewableDispatch}, "wind", c -> PSIP.get_capital_cost(c, u"NU")),
+        (
+            StorageTechnology{EnergyReservoirStorage},
+            "test_storage",
+            c -> PSIP.get_discharge_capital_cost(c, u"NU"),
+        ),
+    )
+    function resolved_curves(p)
+        return map(cases) do (type, name, getter)
+            technology = PSIP.get_technology(type, p, name)
+            curve = getter(PSIP.get_capital_costs(technology))
+            return (
+                typeof(curve),
+                [
+                    get_function_data(
+                        IS.build_static_curve(curve, technology, DateTime(year)),
+                    ) for year in (2030, 2035)
+                ],
+            )
+        end
+    end
+    before = resolved_curves(port)
+    mktempdir() do dir
+        for path in joinpath.(dir, ("curves", "curves.json", "curves.snp"))
+            PSIP.to_file(port, path; force=true)
+            @test resolved_curves(PSIP.from_file(path)) == before
+        end
+    end
+end
+
 # Tests the converters: a type that only holds defaults hides converter bugs, so the fixture
 # holds every document and attribute type with each value shape it can take.
 
