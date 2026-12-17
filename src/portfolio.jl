@@ -114,7 +114,7 @@ function Portfolio(base_system::PSY.System; kwargs...)
 end
 
 """
-Construct an empty `Portfolio` specifying aggregation and data. Useful for building a Portfolio from scratch and used in the database parser.
+Construct an empty `Portfolio` specifying aggregation and data. Useful for building a Portfolio from scratch.
 """
 function Portfolio(data, aggregation; kwargs...)
     return Portfolio(

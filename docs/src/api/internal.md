@@ -1,13 +1,12 @@
 # Internal API
 
 ```@autodocs
-Modules = [PowerSystemsInvestmentsPortfolios, PowerSystemsInvestmentsPortfolios.DBParser]
+Modules = [PowerSystemsInvestmentsPortfolios]
 Pages   = [
     "portfolio.jl",
     "time_mapping.jl",
     "investment_schedule.jl",
     "definitions.jl",
-    "db_parser.jl",
     "update_system.jl",
     "validation.jl",
     "models/technologies.jl",
