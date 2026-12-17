@@ -176,7 +176,7 @@ end
         (PSIP.set_min_power!, 1.2, r"minimum power must be in \[0, 1\]"),
         (
             PSIP.set_ramp_limits!,
-            (up=-0.1u"MW/minute", down=1.0u"MW/minute"),
+            (up=-0.1u"minute^-1", down=1.0u"minute^-1"),
             r"ramp up limit must be finite",
         ),
         (

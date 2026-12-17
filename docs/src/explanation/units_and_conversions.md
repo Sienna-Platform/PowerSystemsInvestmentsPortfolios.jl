@@ -40,7 +40,7 @@ flexible.
 | Impedance           | `u"Ω"`                | `resistance`, `reactance`                                                  |
 | Duration (minutes)  | `u"minute"`           | `time_limits`, `duration_limits`, `max_demand_delay`, `max_demand_advance` |
 | Investment time     | `u"yr"`               | `lifetime`                                                                 |
-| Ramp rate           | `u"MW/minute"`        | `ramp_limits`                                                              |
+| Ramp rate           | `u"minute^-1"`        | `ramp_limits`                                                              |
 | Startup fuel        | `MMBtu / u"MW"`       | `start_fuel_mmbtu_per_mw`                                                  |
 | Emissions (mass)    | `Mt`                  | `max_mtons`                                                                |
 | Emissions / energy  | `Mt / u"MW*hr"`       | `max_tons_mwh`                                                             |

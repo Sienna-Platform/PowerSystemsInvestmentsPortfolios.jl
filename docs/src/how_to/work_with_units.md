@@ -124,7 +124,7 @@ get_energy_capital_cost(storage_costs, u"kWh") # USD/kWh
 ## Rate units
 
 ```julia
-get_ramp_limits(supply, u"MW/minute")
+get_ramp_limits(supply, u"hr^-1")
 get_start_fuel_mmbtu_per_mw(supply, MMBtu / u"MW")
 ```
 

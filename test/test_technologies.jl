@@ -117,7 +117,7 @@
     PSIP.set_min_generation_fraction!(supply, 0.15)
     PSIP.set_time_limits!(supply, (up=4.0u"minute", down=2.0u"minute"))
     PSIP.set_unit_size!(supply, 12.0u"MW")
-    PSIP.set_ramp_limits!(supply, (up=0.3u"MW/minute", down=0.25u"MW/minute"))
+    PSIP.set_ramp_limits!(supply, (up=0.3u"minute^-1", down=0.25u"minute^-1"))
     PSIP.set_capacity_limits!(supply, (min=5.0u"MW", max=600.0u"MW"))
 
     @test PSIP.get_requirements(supply) === supply_req

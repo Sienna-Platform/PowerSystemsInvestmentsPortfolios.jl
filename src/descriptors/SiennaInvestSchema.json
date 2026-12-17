@@ -107,10 +107,10 @@
         {
           "name": "ramp_limits",
           "type": "UpDown",
-          "description": "Maximum decrease and increase in output between operation periods. Fraction of nameplate capacity per hour",
+          "description": "Maximum increase and decrease in output per minute, as fractions of installed capacity. Units: 1/min.",
           "default": "(up=1.0, down=1.0)",
           "needs_conversion": true,
-          "conversion_unit": ":mw_per_min"
+          "conversion_unit": ":per_min"
         },
         {
           "name": "time_limits",
@@ -538,10 +538,10 @@
         {
           "name": "ramp_limits",
           "type": "UpDown",
-          "description": "Maximum decrease and increase in consumption between operation periods (MW/min)",
+          "description": "Maximum increase and decrease in consumption per minute, as fractions of installed capacity. Units: 1/min.",
           "default": "(up=1.0, down=1.0)",
           "needs_conversion": true,
-          "conversion_unit": ":mw_per_min"
+          "conversion_unit": ":per_min"
         },
         {
           "name": "technology_efficiency",

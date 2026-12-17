@@ -31,7 +31,7 @@ technology in several regions), `unit_size` (MW per unit for discrete investment
 **Fuel and prime mover:** `prime_mover_type` (`PrimeMovers`), `fuel` (`Vector{ThermalFuels}`),
 `start_fuel_mmbtu_per_mw`, `cofire_level_limits`, `cofire_start_limits`
 
-**Operation:** `ramp_limits` (`UpDown`), `time_limits` (`UpDown`, minutes),
+**Operation:** `ramp_limits` (`UpDown`, fractions of installed capacity per minute), `time_limits` (`UpDown`, minutes),
 `min_generation_fraction`, `outage_factor` (`(planned, forced)`), `lifetime` (years)
 
 **Policy:** `requirements` (`Vector{Requirement}`)

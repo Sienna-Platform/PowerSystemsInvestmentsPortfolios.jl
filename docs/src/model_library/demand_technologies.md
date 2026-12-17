@@ -51,7 +51,7 @@ operating decision, valued at `price_per_unit` per unit of product, with
 **Type parameter:** `T <: PSY.StaticInjection`.
 
 **Key fields:** `capacity_limits`, `unit_size`, `capital_costs`, `operation_costs`
-(`PSY.LoadCost`), `min_power`, `ramp_limits` (MW/min), `technology_efficiency`,
+(`PSY.LoadCost`), `min_power`, `ramp_limits` (fractions of installed capacity per minute), `technology_efficiency`,
 `price_per_unit`, `lifetime`, `financial_data`
 
 ```@docs
