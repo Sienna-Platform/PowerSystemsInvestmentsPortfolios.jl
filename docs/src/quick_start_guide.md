@@ -31,12 +31,12 @@ CurrentModule = PowerSystemsInvestmentsPortfolios
 
 ## Related Packages
 
-| Package                                                                                   | Role                                                                         |
-|:----------------------------------------------------------------------------------------- |:---------------------------------------------------------------------------- |
-| [`InfrastructureSystems.jl`](https://github.com/NREL-Sienna/InfrastructureSystems.jl)     | Component framework and time series infrastructure shared across Sienna      |
-| [`PowerSystems.jl`](https://sienna-platform.github.io/PowerSystems.jl/stable/)            | Grid snapshot data model for production cost modeling                        |
-| [`PowerSystemsInvestments.jl`](https://github.com/NREL-Sienna/PowerSystemsInvestments.jl) | Capacity expansion optimization engine that consumes a `Portfolio`           |
-| [`SiennaGridDB.jl`](https://github.com/NREL-Sienna/SiennaGridDB.jl)                       | Database-backed grid data source; can populate both `System` and `Portfolio` |
+| Package                                                                                   | Role                                                                    |
+|:----------------------------------------------------------------------------------------- |:----------------------------------------------------------------------- |
+| [`InfrastructureSystems.jl`](https://github.com/NREL-Sienna/InfrastructureSystems.jl)     | Component framework and time series infrastructure shared across Sienna |
+| [`PowerSystems.jl`](https://sienna-platform.github.io/PowerSystems.jl/stable/)            | Grid snapshot data model for production cost modeling                   |
+| [`PowerSystemsInvestments.jl`](https://github.com/NREL-Sienna/PowerSystemsInvestments.jl) | Capacity expansion optimization engine that consumes a `Portfolio`      |
+| [`SiennaGridDB.jl`](https://github.com/NREL-Sienna/SiennaGridDB.jl)                       | Database-backed grid data source; can populate a `System`               |
 
 ## Basic Usage
 

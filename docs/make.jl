@@ -32,7 +32,6 @@ pages = OrderedDict(
         "Requirements and Policy Constraints" => "explanation/requirements.md",
         "Financial Data" => "explanation/financial_data.md",
         "Units and Unit Conversions" => "explanation/units_and_conversions.md",
-        "Database Integration" => "explanation/database_integration.md",
         "The Sienna Stack" => "explanation/sienna_stack.md",
     ],
     "Model Library" => Any[],   # populated below by make_model_library()

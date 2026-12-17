@@ -46,9 +46,6 @@ import JSONSchema
 import JSON
 import JSON3
 import PrettyTables
-import SQLite
-import DataFrames
-import DBInterface
 import TimeSeries
 import Dates
 import DataStructures: OrderedDict, SortedDict
@@ -62,7 +59,6 @@ const PI = PowerInvestmentsOpenAPIModels
 const IC = InfrastructureCoreOpenAPIModels
 const PTS = InfrastructureTimeSeriesOpenAPIModels
 import StringEncodings
-import Tables
 import Unitful
 using Unitful: @u_str, @unit, Quantity, Units, uconvert, ustrip, unit
 using DocStringExtensions
@@ -242,7 +238,6 @@ include("time_mapping.jl")
 include("openapi/export_document.jl")
 include("openapi/file_io.jl")
 include("utils/getters.jl")
-include("db_parser.jl")
 include("utils/generate_structs.jl")
 include("utils/print.jl")
 @static if pkgversion(PrettyTables).major == 2
