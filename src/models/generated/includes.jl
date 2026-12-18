@@ -101,6 +101,8 @@ export get_unit_size
 export get_unit_size_charge
 export get_unit_size_discharge
 export get_unit_size_energy
+export get_unit_size_pump
+export get_unit_size_reservoir
 export get_value_of_lost_load
 export get_voltage
 export set_available!
@@ -186,5 +188,7 @@ export set_unit_size!
 export set_unit_size_charge!
 export set_unit_size_discharge!
 export set_unit_size_energy!
+export set_unit_size_pump!
+export set_unit_size_reservoir!
 export set_value_of_lost_load!
 export set_voltage!

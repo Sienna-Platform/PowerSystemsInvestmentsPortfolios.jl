@@ -21,16 +21,17 @@ capacity built.
 ## Key field groups
 
 **Capacity:** `capacity_limits` (MW, a `MinMax` or a `Dict{PSY.Topology, MinMax}`),
-`unit_size` (MW), `outage_factor`, `min_outflow_fraction` (fraction of turbine capacity),
+`unit_size` (MW of turbine), `outage_factor`, `min_outflow_fraction` (fraction of turbine capacity),
 `ramp_limits` (fractions of installed turbine capacity per minute)
 
 **Reservoir:** `reservoir_duration_limits` (`MinMax` in minutes of turbine capacity; equal
 bounds fix the reservoir size, a range lets the model size it), `reservoir_level_limits`
 (`MinMax` in fractions of the reservoir size), `initial_reservoir_level`
-(fraction of the reservoir size)
+(fraction of the reservoir size), `unit_size_reservoir` (MWh)
 
 **Pumping:** `pump_capacity_ratio` (pump capacity per MW of turbine capacity) and
-`pump_efficiency` (fraction), used by pumped hydro
+`pump_efficiency` (fraction), used by pumped hydro; `unit_size_pump` (MW) when the pump is
+sized separately
 
 **Economics:** `capital_costs` (a [`CapitalCost`](@ref) in USD/MW for a turbine alone, or a
 [`StorageCapitalCost`](@ref) when the model sizes a reservoir: discharge is the turbine in

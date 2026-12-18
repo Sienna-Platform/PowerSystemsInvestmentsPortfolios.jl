@@ -15,6 +15,8 @@ This file is auto-generated. Do not edit.
         operation_costs::PSY.HydroGenerationCost
         reservoir_costs::PSY.HydroReservoirCost
         unit_size::Float64
+        unit_size_reservoir::Float64
+        unit_size_pump::Float64
         capacity_limits::Union{MinMax, Dict{PSY.Topology, MinMax}}
         outage_factor::OutageFactors
         min_outflow_fraction::Float64
@@ -42,7 +44,9 @@ Candidate hydro generation technology for a region: a turbine (run-of-river or e
 - `capital_costs::Union{CapitalCost, StorageCapitalCost}`: (default: `CapitalCost(nothing)`) Capital and interconnection cost for investing in a technology: a CapitalCost for the turbine alone (USD/MW), or a StorageCapitalCost when the model also sizes a reservoir (discharge is the turbine in USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh)
 - `operation_costs::PSY.HydroGenerationCost`: (default: `HydroGenerationCost(nothing)`) Fixed and variable O&M costs of the turbine
 - `reservoir_costs::PSY.HydroReservoirCost`: (default: `HydroReservoirCost(nothing)`) Spillage cost and reservoir level shortage and surplus costs
-- `unit_size::Float64`: (default: `0.0`) Used for discrete investment decisions. Size of each unit being built (MW)
+- `unit_size::Float64`: (default: `0.0`) Used for discrete investment decisions. Size of each unit of turbine capacity being built (MW)
+- `unit_size_reservoir::Float64`: (default: `0.0`) Used for discrete investment decisions. Size of each unit of reservoir energy capacity being built (MWh)
+- `unit_size_pump::Float64`: (default: `0.0`) Used for discrete investment decisions. Size of each unit of pump capacity being built, used by pumped hydro when the pump is sized separately from the turbine (MW)
 - `capacity_limits::Union{MinMax, Dict{PSY.Topology, MinMax}}`: (default: `(min = 0.0, max = 1e8)`) Minimum and maximum allowable installed turbine capacity for a technology (MW)
 - `outage_factor::OutageFactors`: (default: `(planned = 0.0, forced = 0.0)`) Planned and forced outage factors for a technology, each a fraction of total availability.
 - `min_outflow_fraction::Float64`: (default: `0.0`) Minimum generation plus spillage as a fraction of installed turbine capacity
@@ -75,8 +79,12 @@ mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
     operation_costs::PSY.HydroGenerationCost
     "Spillage cost and reservoir level shortage and surplus costs"
     reservoir_costs::PSY.HydroReservoirCost
-    "Used for discrete investment decisions. Size of each unit being built (MW)"
+    "Used for discrete investment decisions. Size of each unit of turbine capacity being built (MW)"
     unit_size::Float64
+    "Used for discrete investment decisions. Size of each unit of reservoir energy capacity being built (MWh)"
+    unit_size_reservoir::Float64
+    "Used for discrete investment decisions. Size of each unit of pump capacity being built, used by pumped hydro when the pump is sized separately from the turbine (MW)"
+    unit_size_pump::Float64
     "Minimum and maximum allowable installed turbine capacity for a technology (MW)"
     capacity_limits::Union{MinMax, Dict{PSY.Topology, MinMax}}
     "Planned and forced outage factors for a technology, each a fraction of total availability."
@@ -108,8 +116,8 @@ mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
 end
 
 
-function HydroTechnology{T}(; name, power_systems_type, region=Vector(), available=true, prime_mover_type=PrimeMovers.HY, capital_costs=CapitalCost(nothing), operation_costs=HydroGenerationCost(nothing), reservoir_costs=HydroReservoirCost(nothing), unit_size=0.0, capacity_limits=(min = 0.0, max = 1e8), outage_factor=(planned = 0.0, forced = 0.0), min_outflow_fraction=0.0, ramp_limits=(up=1.0, down=1.0), reservoir_duration_limits=(min=0.0, max=0.0), reservoir_level_limits=(min=0.0, max=1.0), initial_reservoir_level=0.0, pump_capacity_ratio=0.0, pump_efficiency=1.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.HydroGen
-    HydroTechnology{T}(name, power_systems_type, region, available, prime_mover_type, capital_costs, operation_costs, reservoir_costs, unit_size, capacity_limits, outage_factor, min_outflow_fraction, ramp_limits, reservoir_duration_limits, reservoir_level_limits, initial_reservoir_level, pump_capacity_ratio, pump_efficiency, lifetime, requirements, financial_data, ext, internal, )
+function HydroTechnology{T}(; name, power_systems_type, region=Vector(), available=true, prime_mover_type=PrimeMovers.HY, capital_costs=CapitalCost(nothing), operation_costs=HydroGenerationCost(nothing), reservoir_costs=HydroReservoirCost(nothing), unit_size=0.0, unit_size_reservoir=0.0, unit_size_pump=0.0, capacity_limits=(min = 0.0, max = 1e8), outage_factor=(planned = 0.0, forced = 0.0), min_outflow_fraction=0.0, ramp_limits=(up=1.0, down=1.0), reservoir_duration_limits=(min=0.0, max=0.0), reservoir_level_limits=(min=0.0, max=1.0), initial_reservoir_level=0.0, pump_capacity_ratio=0.0, pump_efficiency=1.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.HydroGen
+    HydroTechnology{T}(name, power_systems_type, region, available, prime_mover_type, capital_costs, operation_costs, reservoir_costs, unit_size, unit_size_reservoir, unit_size_pump, capacity_limits, outage_factor, min_outflow_fraction, ramp_limits, reservoir_duration_limits, reservoir_level_limits, initial_reservoir_level, pump_capacity_ratio, pump_efficiency, lifetime, requirements, financial_data, ext, internal, )
 end
 
 """Get [`HydroTechnology`](@ref) `name`."""
@@ -145,6 +153,20 @@ get_unit_size_unitful(value::HydroTechnology, units) = get_value(value, Val(:uni
 get_unit_size(value::HydroTechnology) = _units_arg_required(get_unit_size, Val(:mw))
 InfrastructureSystems.display_units_arg(::typeof(get_unit_size), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
 InfrastructureSystems.display_units_arg(::typeof(get_unit_size_unitful), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
+"""Get [`HydroTechnology`](@ref) `unit_size_reservoir` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_unit_size_reservoir_unitful`](@ref)."""
+get_unit_size_reservoir(value::HydroTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:unit_size_reservoir), Val(:mwh), units))
+"""Get [`HydroTechnology`](@ref) `unit_size_reservoir` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_unit_size_reservoir`](@ref)."""
+get_unit_size_reservoir_unitful(value::HydroTechnology, units) = get_value(value, Val(:unit_size_reservoir), Val(:mwh), units)
+get_unit_size_reservoir(value::HydroTechnology) = _units_arg_required(get_unit_size_reservoir, Val(:mwh))
+InfrastructureSystems.display_units_arg(::typeof(get_unit_size_reservoir), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
+InfrastructureSystems.display_units_arg(::typeof(get_unit_size_reservoir_unitful), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
+"""Get [`HydroTechnology`](@ref) `unit_size_pump` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_unit_size_pump_unitful`](@ref)."""
+get_unit_size_pump(value::HydroTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:unit_size_pump), Val(:mw), units))
+"""Get [`HydroTechnology`](@ref) `unit_size_pump` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_unit_size_pump`](@ref)."""
+get_unit_size_pump_unitful(value::HydroTechnology, units) = get_value(value, Val(:unit_size_pump), Val(:mw), units)
+get_unit_size_pump(value::HydroTechnology) = _units_arg_required(get_unit_size_pump, Val(:mw))
+InfrastructureSystems.display_units_arg(::typeof(get_unit_size_pump), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
+InfrastructureSystems.display_units_arg(::typeof(get_unit_size_pump_unitful), ::Type{HydroTechnology{T}}) where {T <: PSY.HydroGen} = u"NU"
 """Get [`HydroTechnology`](@ref) `capacity_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_capacity_limits_unitful`](@ref)."""
 get_capacity_limits(value::HydroTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:capacity_limits), Val(:mw), units))
 """Get [`HydroTechnology`](@ref) `capacity_limits` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_capacity_limits`](@ref)."""
@@ -212,6 +234,10 @@ set_operation_costs!(value::HydroTechnology, val) = value.operation_costs = set_
 set_reservoir_costs!(value::HydroTechnology, val) = value.reservoir_costs = set_value(value, Val(:reservoir_costs), val, Val(:usd_per_mwh))
 """Set [`HydroTechnology`](@ref) `unit_size` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
 set_unit_size!(value::HydroTechnology, val) = value.unit_size = set_value(value, Val(:unit_size), val, Val(:mw))
+"""Set [`HydroTechnology`](@ref) `unit_size_reservoir` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
+set_unit_size_reservoir!(value::HydroTechnology, val) = value.unit_size_reservoir = set_value(value, Val(:unit_size_reservoir), val, Val(:mwh))
+"""Set [`HydroTechnology`](@ref) `unit_size_pump` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
+set_unit_size_pump!(value::HydroTechnology, val) = value.unit_size_pump = set_value(value, Val(:unit_size_pump), val, Val(:mw))
 """Set [`HydroTechnology`](@ref) `capacity_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
 set_capacity_limits!(value::HydroTechnology, val) = value.capacity_limits = set_value(value, Val(:capacity_limits), val, Val(:mw))
 """Set [`HydroTechnology`](@ref) `outage_factor`."""
@@ -254,6 +280,8 @@ function from_openapi(po::PI.HydroTechnology, refs::OpenAPIRefs)
         operation_costs = _or_default(_cost_optional(po.operation_costs), HydroGenerationCost(nothing))::PSY.HydroGenerationCost,
         reservoir_costs = _or_default(_cost_optional(po.reservoir_costs), HydroReservoirCost(nothing))::PSY.HydroReservoirCost,
         unit_size = _or_default(po.unit_size, 0.0),
+        unit_size_reservoir = _or_default(po.unit_size_reservoir, 0.0),
+        unit_size_pump = _or_default(po.unit_size_pump, 0.0),
         capacity_limits = _or_default(_capacity_bound_from_po(po.capacity_limits, refs), (min = 0.0, max = 1e8)),
         outage_factor = _or_default(_outagefactors_from_po(po.outage_factor), (planned = 0.0, forced = 0.0)),
         min_outflow_fraction = _or_default(po.min_outflow_fraction, 0.0),
@@ -280,6 +308,8 @@ function to_openapi(value::HydroTechnology{T}, refs::OpenAPIRefs) where {T <: PS
         operation_costs = convert_cost_to_openapi(get_operation_costs(value, u"NU")),
         reservoir_costs = convert_cost_to_openapi(get_reservoir_costs(value, u"NU")),
         unit_size = get_unit_size(value, u"NU"),
+        unit_size_reservoir = get_unit_size_reservoir(value, u"NU"),
+        unit_size_pump = get_unit_size_pump(value, u"NU"),
         capacity_limits = PI.HydroTechnologyCapacityLimits(_capacity_bound_po_value(get_capacity_limits(value, u"NU"), refs)),
         outage_factor = _outagefactors_po(get_outage_factor(value)),
         min_outflow_fraction = get_min_outflow_fraction(value),

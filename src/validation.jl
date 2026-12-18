@@ -230,6 +230,16 @@ function validate_technology(technology::HydroTechnology)
         get_unit_size(technology, u"NU"),
         "Hydro unit size",
     )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_unit_size_reservoir(technology, u"NU"),
+        "Hydro reservoir unit size",
+    )
+    is_valid &= _validate_nonnegative_value(
+        technology,
+        get_unit_size_pump(technology, u"NU"),
+        "Hydro pump unit size",
+    )
     is_valid &= _validate_nonnegative_limits(
         technology,
         get_reservoir_duration_limits(technology, u"NU"),

@@ -568,6 +568,8 @@ function _build_wide_roundtrip_portfolio()
             spillage_cost=5.0,
         ),
         unit_size=50.0,
+        unit_size_reservoir=200.0,
+        unit_size_pump=40.0,
         capacity_limits=Dict{PSY.Topology, PSIP.MinMax}(zone_1 => (min=0.0, max=300.0)),
         outage_factor=(planned=0.05, forced=0.02),
         min_outflow_fraction=0.1,

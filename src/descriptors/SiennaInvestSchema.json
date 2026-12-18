@@ -536,7 +536,23 @@
         {
           "name": "unit_size",
           "type": "Float64",
-          "description": "Used for discrete investment decisions. Size of each unit being built (MW)",
+          "description": "Used for discrete investment decisions. Size of each unit of turbine capacity being built (MW)",
+          "default": "0.0",
+          "needs_conversion": true,
+          "conversion_unit": ":mw"
+        },
+        {
+          "name": "unit_size_reservoir",
+          "type": "Float64",
+          "description": "Used for discrete investment decisions. Size of each unit of reservoir energy capacity being built (MWh)",
+          "default": "0.0",
+          "needs_conversion": true,
+          "conversion_unit": ":mwh"
+        },
+        {
+          "name": "unit_size_pump",
+          "type": "Float64",
+          "description": "Used for discrete investment decisions. Size of each unit of pump capacity being built, used by pumped hydro when the pump is sized separately from the turbine (MW)",
           "default": "0.0",
           "needs_conversion": true,
           "conversion_unit": ":mw"
