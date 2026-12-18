@@ -64,6 +64,7 @@ from its financing:
 |:---------------------------- |:----------------------------------------- |:----------------------------------------------------------------------------------------------------------------- |
 | [`CapitalCost`](@ref)        | Supply, transmission, co-located inverter | `capital_cost` (USD/MW curve), `interconnection_cost` (USD/MW)                                                    |
 | [`StorageCapitalCost`](@ref) | Storage                                   | `charge_capital_cost`, `discharge_capital_cost` (USD/MW), `energy_capital_cost` (USD/MWh), `interconnection_cost` |
+| [`HydroCapitalCost`](@ref)   | Hydro                                     | `turbine_capital_cost`, `pump_capital_cost` (USD/MW), `reservoir_capital_cost` (USD/MWh), `interconnection_cost`  |
 
 The cost curves are `PSY.ValueCurve`s, usually a `LinearCurve`. An `"inv_capex"` time series
 of multipliers can make the cost change across investment periods.
@@ -83,4 +84,5 @@ This adjustment ensures that all technology candidates are evaluated on a consis
   - [`TechnologyFinancialData`](@ref)
   - [`CapitalCost`](@ref)
   - [`StorageCapitalCost`](@ref)
+  - [`HydroCapitalCost`](@ref)
   - [Configure Financial Data](@ref)

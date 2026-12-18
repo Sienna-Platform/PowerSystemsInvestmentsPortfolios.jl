@@ -11,7 +11,7 @@ This file is auto-generated. Do not edit.
         region::Vector{PSY.Topology}
         available::Bool
         prime_mover_type::PrimeMovers.Value
-        capital_costs::Union{CapitalCost, StorageCapitalCost}
+        capital_costs::HydroCapitalCost
         operation_costs::PSY.HydroGenerationCost
         reservoir_costs::PSY.HydroReservoirCost
         unit_size::Float64
@@ -41,7 +41,7 @@ Candidate hydro generation technology for a region: a turbine (run-of-river or e
 - `region::Vector{PSY.Topology}`: (default: `Vector()`) Location where technology operates. Can be a zone or node.
 - `available::Bool`: (default: `true`) Indicator of whether the component is connected and online (`true`) or disconnected, offline, or down (`false`)
 - `prime_mover_type::PrimeMovers.Value`: (default: `PrimeMovers.HY`) Prime mover technology according to EIA 923.
-- `capital_costs::Union{CapitalCost, StorageCapitalCost}`: (default: `CapitalCost(nothing)`) Capital and interconnection cost for investing in a technology: a CapitalCost for the turbine alone (USD/MW), or a StorageCapitalCost when the model also sizes a reservoir (discharge is the turbine in USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh)
+- `capital_costs::HydroCapitalCost`: (default: `HydroCapitalCost(nothing)`) Capital costs of the turbine (USD/MW), reservoir (USD/MWh) and pump (USD/MW), and the interconnection cost (USD/MW)
 - `operation_costs::PSY.HydroGenerationCost`: (default: `HydroGenerationCost(nothing)`) Fixed and variable O&M costs of the turbine
 - `reservoir_costs::PSY.HydroReservoirCost`: (default: `HydroReservoirCost(nothing)`) Spillage cost and reservoir level shortage and surplus costs
 - `unit_size::Float64`: (default: `0.0`) Used for discrete investment decisions. Size of each unit of turbine capacity being built (MW)
@@ -73,8 +73,8 @@ mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
     available::Bool
     "Prime mover technology according to EIA 923."
     prime_mover_type::PrimeMovers.Value
-    "Capital and interconnection cost for investing in a technology: a CapitalCost for the turbine alone (USD/MW), or a StorageCapitalCost when the model also sizes a reservoir (discharge is the turbine in USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh)"
-    capital_costs::Union{CapitalCost, StorageCapitalCost}
+    "Capital costs of the turbine (USD/MW), reservoir (USD/MWh) and pump (USD/MW), and the interconnection cost (USD/MW)"
+    capital_costs::HydroCapitalCost
     "Fixed and variable O&M costs of the turbine"
     operation_costs::PSY.HydroGenerationCost
     "Spillage cost and reservoir level shortage and surplus costs"
@@ -116,7 +116,7 @@ mutable struct HydroTechnology{T <: PSY.HydroGen} <: GenerationTechnology
 end
 
 
-function HydroTechnology{T}(; name, power_systems_type, region=Vector(), available=true, prime_mover_type=PrimeMovers.HY, capital_costs=CapitalCost(nothing), operation_costs=HydroGenerationCost(nothing), reservoir_costs=HydroReservoirCost(nothing), unit_size=0.0, unit_size_reservoir=0.0, unit_size_pump=0.0, capacity_limits=(min = 0.0, max = 1e8), outage_factor=(planned = 0.0, forced = 0.0), min_outflow_fraction=0.0, ramp_limits=(up=1.0, down=1.0), reservoir_duration_limits=(min=0.0, max=0.0), reservoir_level_limits=(min=0.0, max=1.0), initial_reservoir_level=0.0, pump_capacity_ratio=0.0, pump_efficiency=1.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.HydroGen
+function HydroTechnology{T}(; name, power_systems_type, region=Vector(), available=true, prime_mover_type=PrimeMovers.HY, capital_costs=HydroCapitalCost(nothing), operation_costs=HydroGenerationCost(nothing), reservoir_costs=HydroReservoirCost(nothing), unit_size=0.0, unit_size_reservoir=0.0, unit_size_pump=0.0, capacity_limits=(min = 0.0, max = 1e8), outage_factor=(planned = 0.0, forced = 0.0), min_outflow_fraction=0.0, ramp_limits=(up=1.0, down=1.0), reservoir_duration_limits=(min=0.0, max=0.0), reservoir_level_limits=(min=0.0, max=1.0), initial_reservoir_level=0.0, pump_capacity_ratio=0.0, pump_efficiency=1.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.HydroGen
     HydroTechnology{T}(name, power_systems_type, region, available, prime_mover_type, capital_costs, operation_costs, reservoir_costs, unit_size, unit_size_reservoir, unit_size_pump, capacity_limits, outage_factor, min_outflow_fraction, ramp_limits, reservoir_duration_limits, reservoir_level_limits, initial_reservoir_level, pump_capacity_ratio, pump_efficiency, lifetime, requirements, financial_data, ext, internal, )
 end
 
@@ -276,7 +276,7 @@ function from_openapi(po::PI.HydroTechnology, refs::OpenAPIRefs)
         region = _or_default(resolve_refs(refs, po.region, PSY.Topology), Vector()),
         available = _or_default(po.available, true),
         prime_mover_type = _or_default(_enum_from_po(po.prime_mover_type, PrimeMovers.Value), PrimeMovers.HY),
-        capital_costs = _or_default(_nested_optional(po.capital_costs), CapitalCost(nothing)),
+        capital_costs = _or_default(_nested_optional(po.capital_costs), HydroCapitalCost(nothing)),
         operation_costs = _or_default(_cost_optional(po.operation_costs), HydroGenerationCost(nothing))::PSY.HydroGenerationCost,
         reservoir_costs = _or_default(_cost_optional(po.reservoir_costs), HydroReservoirCost(nothing))::PSY.HydroReservoirCost,
         unit_size = _or_default(po.unit_size, 0.0),
@@ -304,7 +304,7 @@ function to_openapi(value::HydroTechnology{T}, refs::OpenAPIRefs) where {T <: PS
         region = component_ids(refs, get_region(value)),
         available = get_available(value),
         prime_mover_type = PC.PrimeMovers(string(get_prime_mover_type(value))),
-        capital_costs = PI.HydroTechnologyCapitalCosts(convert_nested_data_to_openapi(get_capital_costs(value))),
+        capital_costs = convert_nested_data_to_openapi(get_capital_costs(value)),
         operation_costs = convert_cost_to_openapi(get_operation_costs(value, u"NU")),
         reservoir_costs = convert_cost_to_openapi(get_reservoir_costs(value, u"NU")),
         unit_size = get_unit_size(value, u"NU"),

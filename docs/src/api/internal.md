@@ -18,6 +18,7 @@ Pages   = [
     "models/cost_functions/investment_cost.jl",
     "models/cost_functions/CapitalCost.jl",
     "models/cost_functions/StorageCapitalCost.jl",
+    "models/cost_functions/HydroCapitalCost.jl",
     "openapi/file_io.jl",
     "openapi/import_document.jl",
     "openapi/export_document.jl",

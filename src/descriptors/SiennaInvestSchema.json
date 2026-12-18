@@ -513,9 +513,9 @@
         },
         {
           "name": "capital_costs",
-          "type": "Union{CapitalCost, StorageCapitalCost}",
-          "description": "Capital and interconnection cost for investing in a technology: a CapitalCost for the turbine alone (USD/MW), or a StorageCapitalCost when the model also sizes a reservoir (discharge is the turbine in USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh)",
-          "default": "CapitalCost(nothing)"
+          "type": "HydroCapitalCost",
+          "description": "Capital costs of the turbine (USD/MW), reservoir (USD/MWh) and pump (USD/MW), and the interconnection cost (USD/MW)",
+          "default": "HydroCapitalCost(nothing)"
         },
         {
           "name": "operation_costs",

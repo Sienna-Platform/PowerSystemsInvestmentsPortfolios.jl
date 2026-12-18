@@ -71,6 +71,7 @@ IS.SupplementalAttribute
 IS.DeviceParameter
 ├── InvestmentCost
 │   ├── CapitalCost
+│   ├── HydroCapitalCost
 │   └── StorageCapitalCost
 └── FinancialData
     └── TechnologyFinancialData

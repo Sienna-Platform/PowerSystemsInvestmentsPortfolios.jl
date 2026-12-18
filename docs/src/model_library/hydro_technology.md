@@ -33,9 +33,8 @@ bounds fix the reservoir size, a range lets the model size it), `reservoir_level
 `pump_efficiency` (fraction), used by pumped hydro; `unit_size_pump` (MW) when the pump is
 sized separately
 
-**Economics:** `capital_costs` (a [`CapitalCost`](@ref) in USD/MW for a turbine alone, or a
-[`StorageCapitalCost`](@ref) when the model sizes a reservoir: discharge is the turbine in
-USD/MW, charge the pump in USD/MW, energy the reservoir in USD/MWh), `operation_costs`
+**Economics:** `capital_costs` (a [`HydroCapitalCost`](@ref): the turbine and pump in
+USD/MW, the reservoir in USD/MWh; only the turbine cost is required), `operation_costs`
 (`PSY.HydroGenerationCost`), `reservoir_costs` (`PSY.HydroReservoirCost`), `financial_data`
 ([`TechnologyFinancialData`](@ref))
 

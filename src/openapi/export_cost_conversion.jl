@@ -369,7 +369,7 @@ function convert_nested_data_to_openapi(fd)
         "$(nameof(typeof(fd))) — every financial data record must be converted, not skipped",
     )
 end
-# ── investment costs: CapitalCost / StorageCapitalCost ────────────────────────
+# ── investment costs: CapitalCost / StorageCapitalCost / HydroCapitalCost ─────
 #
 # Nested cost structs that embed `ValueCurve`s, so unlike `TechnologyFinancialData`
 # (scalar fields only) they recurse through `convert_value_curve`. `interconnection_cost`
@@ -393,6 +393,20 @@ function convert_nested_data_to_openapi(sc::StorageCapitalCost)
             convert_cost_to_openapi(get_energy_capital_cost(sc, u"NU")),
         ),
         interconnection_cost=get_interconnection_cost(sc, u"NU"),
+    )
+end
+function convert_nested_data_to_openapi(hc::HydroCapitalCost)
+    return PC.HydroCapitalCost(;
+        turbine_capital_cost=PC.ValueCurve(
+            convert_cost_to_openapi(get_turbine_capital_cost(hc, u"NU")),
+        ),
+        reservoir_capital_cost=PC.ValueCurve(
+            convert_cost_to_openapi(get_reservoir_capital_cost(hc, u"NU")),
+        ),
+        pump_capital_cost=PC.ValueCurve(
+            convert_cost_to_openapi(get_pump_capital_cost(hc, u"NU")),
+        ),
+        interconnection_cost=get_interconnection_cost(hc, u"NU"),
     )
 end
 # ── capacity bounds: a MinMax, or a per-topology map of MinMax ────────────────

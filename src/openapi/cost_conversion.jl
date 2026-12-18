@@ -454,7 +454,7 @@ function convert_nested_data(po)
         "$(nameof(typeof(po))) — every financial data record must be converted, not skipped",
     )
 end
-# ── investment costs: CapitalCost / StorageCapitalCost ────────────────────────
+# ── investment costs: CapitalCost / StorageCapitalCost / HydroCapitalCost ─────
 #
 # Nested cost structs that embed `ValueCurve`s, so unlike `TechnologyFinancialData`
 # (scalar fields only) they recurse through `convert_value_curve`. `interconnection_cost`
@@ -483,6 +483,22 @@ function convert_nested_data(po::PC.StorageCapitalCost)
         ),
         energy_capital_cost=convert_value_curve(
             _require(po.energy_capital_cost, "StorageCapitalCost.energy_capital_cost"),
+        ),
+        interconnection_cost=_or_default(po.interconnection_cost, 0.0),
+    )
+end
+function convert_nested_data(po::PC.HydroCapitalCost)
+    return HydroCapitalCost(;
+        turbine_capital_cost=convert_value_curve(
+            _require(po.turbine_capital_cost, "HydroCapitalCost.turbine_capital_cost"),
+        ),
+        reservoir_capital_cost=_or_default(
+            _value_curve_optional(po.reservoir_capital_cost),
+            LinearCurve(0.0),
+        ),
+        pump_capital_cost=_or_default(
+            _value_curve_optional(po.pump_capital_cost),
+            LinearCurve(0.0),
         ),
         interconnection_cost=_or_default(po.interconnection_cost, 0.0),
     )

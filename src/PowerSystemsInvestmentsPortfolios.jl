@@ -101,6 +101,7 @@ export InvestmentIntervals
 export OperationalPeriods
 export CapitalCost
 export StorageCapitalCost
+export HydroCapitalCost
 
 export get_name
 export get_description
@@ -226,6 +227,7 @@ include("models/financial_data/TechnologyFinancialData.jl")
 include("models/cost_functions/investment_cost.jl")
 include("models/cost_functions/CapitalCost.jl")
 include("models/cost_functions/StorageCapitalCost.jl")
+include("models/cost_functions/HydroCapitalCost.jl")
 include("openapi/refs.jl")
 include("models/generated/includes.jl")
 include("investment_schedule.jl")

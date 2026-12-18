@@ -552,10 +552,10 @@ function _build_wide_roundtrip_portfolio()
         available=true,
         power_systems_type="HydroPumpTurbine",
         prime_mover_type=PrimeMovers.PS,
-        capital_costs=PSIP.StorageCapitalCost(
-            LinearCurve(100.0),
+        capital_costs=PSIP.HydroCapitalCost(
             LinearCurve(900.0),
             LinearCurve(25.0),
+            LinearCurve(100.0),
             4.0,
         ),
         operation_costs=HydroGenerationCost(;
@@ -590,7 +590,10 @@ function _build_wide_roundtrip_portfolio()
             name="rt_hydro_turbine",
             region=region,
             power_systems_type="HydroTurbine",
-            capital_costs=PSIP.CapitalCost(LinearCurve(1200.0), 3.0),
+            capital_costs=PSIP.HydroCapitalCost(;
+                turbine_capital_cost=LinearCurve(1200.0),
+                interconnection_cost=3.0,
+            ),
             financial_data=financial_data,
         ),
     )
