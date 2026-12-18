@@ -78,14 +78,6 @@ must be served, including any flexibility it has: voluntary curtailment and time
 [`DemandSideTechnology`](@ref) is an end-use technology that can be built, such as a
 hydrogen electrolyzer, whose consumption is a decision valued by what it produces.
 
-## `ProjectedDemand`
-
-!!! note
-    
-    [`ProjectedDemand`](@ref)`{T}` is a subtype of `DemandTechnology`, **not** a
-    `Requirement`. It is added with `add_technology!`: it is the demand side of the
-    supply-demand balance.
-
 ## Co-located Technologies and Masking
 
 A [`ColocatedSupplyStorageTechnology`](@ref) owns the supply and storage technologies it

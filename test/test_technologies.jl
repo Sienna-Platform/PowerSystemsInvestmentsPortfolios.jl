@@ -23,6 +23,9 @@
         debt_rate=0.05,
         return_on_equity=0.08,
         tax_rate=0.21,
+        discount_rate=0.07,
+        inflation_rate=0.025,
+        interest_rate=0.05,
     )
 
     area_a = PSY.Area(; input_basis=u"CU", name="area_a", base_power=100.0)
@@ -80,7 +83,7 @@
         region=[area_a],
     )
     supply_req = Requirement[req_a, req_b]
-    supply_capital = PSIP.CapitalCost(LinearCurve(22.0), 0.0)
+    supply_capital = PSIP.CapitalCost(LinearCurve(22.0), 1.0)
     supply_cofire_start = Dict(
         ThermalFuels.COAL => (min=0.2, max=0.6),
         ThermalFuels.OTHER => (min=0.1, max=0.5),
@@ -93,9 +96,8 @@
     supply_ext = Dict("supply" => "meta")
     supply_regions = PSY.Topology[bus_a, area_b]
 
-    # SupplyTechnology: all fields
     PSIP.set_requirements!(supply, supply_req)
-    PSIP.set_outage_factor!(supply, (planned=0.93, forced=0.0))
+    PSIP.set_outage_factor!(supply, (planned=0.05, forced=0.05))
     PSIP.set_prime_mover_type!(supply, PrimeMovers.OT)
     PSIP.set_capital_costs!(supply, supply_capital)
     PSIP.set_lifetime!(supply, 35u"yr")
@@ -115,11 +117,11 @@
     PSIP.set_min_generation_fraction!(supply, 0.15)
     PSIP.set_time_limits!(supply, (up=4.0u"minute", down=2.0u"minute"))
     PSIP.set_unit_size!(supply, 12.0u"MW")
-    PSIP.set_ramp_limits!(supply, (up=0.3u"MW/minute", down=0.25u"MW/minute"))
+    PSIP.set_ramp_limits!(supply, (up=0.3u"minute^-1", down=0.25u"minute^-1"))
     PSIP.set_capacity_limits!(supply, (min=5.0u"MW", max=600.0u"MW"))
 
     @test PSIP.get_requirements(supply) === supply_req
-    @test PSIP.get_outage_factor(supply) == (planned=0.93, forced=0.0)
+    @test PSIP.get_outage_factor(supply) == (planned=0.05, forced=0.05)
     @test PSIP.get_prime_mover_type(supply) == PrimeMovers.OT
     @test PSIP.get_capital_costs(supply) === supply_capital
     @test PSIP.get_lifetime(supply, u"NU") == 35
@@ -161,6 +163,7 @@
           LinearCurve(1.0)
 
     demand_req = ProjectedDemand{PSY.PowerLoad}(
+        financial_data=tech_financial_data,
         name="demand_req",
         power_systems_type="PowerLoad",
         available=true,

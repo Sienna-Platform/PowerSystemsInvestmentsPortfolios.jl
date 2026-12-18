@@ -37,6 +37,9 @@ fin = TechnologyFinancialData(;
     debt_rate=0.05,
     return_on_equity=0.12,
     tax_rate=0.21,
+    discount_rate=0.07,
+    inflation_rate=0.025,
+    interest_rate=0.05,
 )
 
 wind = SupplyTechnology{PSY.RenewableDispatch}(;
@@ -75,14 +78,14 @@ ccgt = SupplyTechnology{PSY.ThermalStandard}(;
         interconnection_cost=50_000.0,          # USD/MW
     ),
     operation_costs=ThermalGenerationCost(;
-        variable_operation_cost=FuelCurve(LinearCurve(6.5), 3.5),
+        variable_operation_cost=FuelCurve(LinearCurve(6.5), MMBtu, 3.5),
         fixed=12_000.0,
         start_up=0.0,
         shut_down=0.0,
     ),
     capacity_limits=(min=0.0, max=1000.0),      # MW
     unit_size=250.0,                            # MW, for discrete investment
-    ramp_limits=(up=0.5, down=0.5),
+    ramp_limits=(up=0.5, down=0.5),            # fraction of capacity per minute
     time_limits=(up=240.0, down=240.0),         # minutes
     outage_factor=(planned=0.05, forced=0.03),
     lifetime=30,                                # years
@@ -119,19 +122,19 @@ add_technology!(portfolio, solar)
 
 ## Key fields
 
-| Field             | Type                                     | Description                                                       |
-|:----------------- |:---------------------------------------- |:----------------------------------------------------------------- |
-| `region`          | `Vector{PSY.Topology}`                   | Regions where the technology can be built; at least one           |
-| `capital_costs`   | [`CapitalCost`](@ref)                    | Overnight capital cost curve and interconnection cost (USD/MW)    |
-| `operation_costs` | `PSY.OperationalCost`                    | Fixed and variable O&M costs (default: `ThermalGenerationCost`)   |
-| `capacity_limits` | `MinMax` or `Dict{PSY.Topology, MinMax}` | Minimum and maximum installed capacity in MW                      |
-| `unit_size`       | `Float64`                                | Size of each unit for discrete investment, MW                     |
-| `outage_factor`   | `(planned, forced)` `NamedTuple`         | Planned and forced outage factors, fractions of availability      |
-| `ramp_limits`     | `UpDown`                                 | Maximum decrease and increase in output between operation periods |
-| `time_limits`     | `UpDown`                                 | Minimum up and down times, minutes                                |
-| `lifetime`        | `Int`                                    | Years a technology can be active once installed (default: `100`)  |
-| `financial_data`  | [`TechnologyFinancialData`](@ref)        | Financing parameters used to annualize capital costs (required)   |
-| `requirements`    | `Vector{Requirement}`                    | Policy requirements the technology contributes to                 |
+| Field             | Type                                     | Description                                                                         |
+|:----------------- |:---------------------------------------- |:----------------------------------------------------------------------------------- |
+| `region`          | `Vector{PSY.Topology}`                   | Regions where the technology can be built; at least one                             |
+| `capital_costs`   | [`CapitalCost`](@ref)                    | Overnight capital cost curve and interconnection cost (USD/MW)                      |
+| `operation_costs` | `PSY.OperationalCost`                    | Fixed and variable O&M costs (default: `ThermalGenerationCost`)                     |
+| `capacity_limits` | `MinMax` or `Dict{PSY.Topology, MinMax}` | Minimum and maximum installed capacity in MW                                        |
+| `unit_size`       | `Float64`                                | Size of each unit for discrete investment, MW                                       |
+| `outage_factor`   | `(planned, forced)` `NamedTuple`         | Planned and forced outage factors, fractions of availability                        |
+| `ramp_limits`     | `UpDown`                                 | Maximum increase and decrease in output per minute, fractions of installed capacity |
+| `time_limits`     | `UpDown`                                 | Minimum up and down times, minutes                                                  |
+| `lifetime`        | `Int`                                    | Years a technology can be active once installed (default: `100`)                    |
+| `financial_data`  | [`TechnologyFinancialData`](@ref)        | Financing parameters used to annualize capital costs (required)                     |
+| `requirements`    | `Vector{Requirement}`                    | Policy requirements the technology contributes to                                   |
 
 See [`SupplyTechnology`](@ref) for the complete list of fields and their defaults.
 

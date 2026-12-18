@@ -5,6 +5,9 @@ tech_financials() = TechnologyFinancialData(;
     debt_rate=0.07,
     return_on_equity=0.1,
     tax_rate=0.257,
+    discount_rate=0.07,
+    inflation_rate=0.025,
+    interest_rate=0.05,
 )
 
 supply() = SupplyTechnology{PSY.ThermalStandard}(;
@@ -158,6 +161,7 @@ hvdc() = NodalHVDCTransportTechnology{PSY.ACBranch}(;
 )
 
 demand_req() = ProjectedDemand{PSY.PowerLoad}(;
+    financial_data=tech_financials(),
     name="dreq",
     available=true,
     power_systems_type=string(PSY.PowerLoad),
@@ -262,7 +266,7 @@ end
     @test PSIP.natural_unit(PSIP.EMISSIONS_MASS) == Mt
     @test PSIP.natural_unit(PSIP.EMISSIONS_COST) == USD / tonne
     @test PSIP.natural_unit(PSIP.EMISSIONS_ENERGY) == Mt / (u"MW" * u"hr")
-    @test PSIP.natural_unit(PSIP.RAMPING) == u"MW" / u"minute"
+    @test PSIP.natural_unit(PSIP.RAMPING) == u"minute^-1"
     @test PSIP.natural_unit(PSIP.FUEL_CONSUMPTION_POWER) == MMBtu / u"MW"
 
     # Cost rates; a value curve's x-axis is USD per its rate
@@ -276,7 +280,7 @@ end
     @test PSIP._unit_category(Val(:ohm)) === PSIP.IMPEDANCE
     @test PSIP._unit_category(Val(:min)) === PSIP.MINUTE_TIME
     @test PSIP._unit_category(Val(:yr)) === PSIP.INV_TIME
-    @test PSIP._unit_category(Val(:mw_per_min)) === PSIP.RAMPING
+    @test PSIP._unit_category(Val(:per_min)) === PSIP.RAMPING
     @test PSIP._unit_category(Val(:mmbtu_per_mw)) === PSIP.FUEL_CONSUMPTION_POWER
     @test PSIP._unit_category(Val(:usd_per_mw)) === PSIP.POWER_COST
     @test PSIP._unit_category(Val(:usd_per_mwh)) === PSIP.ENERGY_COST
@@ -428,8 +432,8 @@ end
     check_updown(
         u -> PSIP.get_ramp_limits(t, u),
         (v, u) -> PSIP.set_ramp_limits!(t, map(x -> x * u, v)),
-        u"MW/minute",
-        u"MW/s";
+        u"minute^-1",
+        u"s^-1";
         up=1.0,
         down=2.0,
         ratio=1 / 60,

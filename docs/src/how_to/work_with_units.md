@@ -30,6 +30,9 @@ fin = TechnologyFinancialData(;
     debt_rate=0.06,
     return_on_equity=0.12,
     tax_rate=0.21,
+    discount_rate=0.07,
+    inflation_rate=0.025,
+    interest_rate=0.05,
 )
 
 supply = SupplyTechnology{PSY.ThermalStandard}(;
@@ -121,7 +124,7 @@ get_energy_capital_cost(storage_costs, u"kWh") # USD/kWh
 ## Rate units
 
 ```julia
-get_ramp_limits(supply, u"MW/minute")
+get_ramp_limits(supply, u"hr^-1")
 get_start_fuel_mmbtu_per_mw(supply, MMBtu / u"MW")
 ```
 

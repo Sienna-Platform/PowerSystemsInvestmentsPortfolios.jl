@@ -27,7 +27,6 @@
     @test isempty(get_technologies(x -> (!PSIP.get_available(x)), SupplyTechnology, p_5bus))
     @test !isempty(get_available_technologies(SupplyTechnology, p_5bus))
 
-    # Get time_series with a name and without.
     renewables = collect(get_technologies(SupplyTechnology{RenewableDispatch}, p_5bus))
     @test !isempty(renewables)
     renewable = renewables[1]
@@ -39,7 +38,6 @@
     )
     @test ts isa SingleTimeSeries
 
-    # Test all versions of get_time_series_[array|timestamps|values]
     values1 = get_time_series_array(renewable, ts)
     values2 = get_time_series_array(
         SingleTimeSeries,
@@ -119,6 +117,14 @@ end
     @test PSIP.get_description(port) == description
 end
 
+@testset "Test portfolio UUID" begin
+    port = Portfolio()
+    @test PSIP.get_portfolio_uuid(port) != PSIP.get_portfolio_uuid(Portfolio())
+    uuid = PSIP.IS.make_uuid()
+    PSIP.set_portfolio_uuid!(port, uuid)
+    @test PSIP.get_portfolio_uuid(port) == uuid
+end
+
 @testset "Test Portfolio constructors and financial accessors" begin
     base_system = PSY.System(100.0)
 
@@ -134,21 +140,7 @@ end
     port_base = Portfolio(base_system)
     @test PSIP.get_base_system(port_base) === base_system
 
-    port_fin = Portfolio(2025, 0.07, 0.02, 0.05)
-    @test PSIP.get_base_year(port_fin) == 2025
-    @test PSIP.get_discount_rate(port_fin) == 0.07
-    @test PSIP.get_inflation_rate(port_fin) == 0.02
-    @test PSIP.get_interest_rate(port_fin) == 0.05
-
-    PSIP.set_base_year!(port_fin, 2030)
-    PSIP.set_discount_rate!(port_fin, 0.08)
-    PSIP.set_inflation_rate!(port_fin, 0.03)
-    PSIP.set_interest_rate!(port_fin, 0.06)
-    @test PSIP.get_base_year(port_fin) == 2030
-    @test PSIP.get_discount_rate(port_fin) == 0.08
-    @test PSIP.get_inflation_rate(port_fin) == 0.03
-    @test PSIP.get_interest_rate(port_fin) == 0.06
-
+    port_fin = Portfolio()
     schedule = InvestmentScheduleResults()
     PSIP.set_investment_schedule!(port_fin, schedule)
     @test PSIP.get_investment_schedule(port_fin) === schedule
@@ -157,14 +149,8 @@ end
     PSIP.set_base_system!(port_fin, replacement_base)
     @test PSIP.get_base_system(port_fin) === replacement_base
 
-    port_full = Portfolio(PSY.LoadZone, base_system, 2024, 0.06, 0.02, 0.04)
-    @test PSIP.get_aggregation(port_full) == PSY.LoadZone
-    @test PSIP.get_base_system(port_full) === base_system
-    @test PSIP.get_base_year(port_full) == 2024
-
-    port_agg_fin = Portfolio(PSY.LoadZone, 2022, 0.05, 0.02, 0.03)
-    @test PSIP.get_aggregation(port_agg_fin) == PSY.LoadZone
-    @test PSIP.get_base_year(port_agg_fin) == 2022
+    # Financial data lives on each technology, not on the portfolio.
+    @test !hasfield(Portfolio, :financial_data)
 end
 
 @testset "Test technology attach/remove helpers" begin
@@ -175,10 +161,8 @@ end
     @test PSIP.is_attached(thermal, port)
     @test PSIP.is_attached(typeof(thermal), thermal_name, port)
 
-    # id-based lookup
     @test PSIP.get_technology(port, IS.get_id(thermal)) === thermal
 
-    # throw_if_not_attached should throw once removed
     PSIP.remove_technology!(port, thermal)
     @test !PSIP.is_attached(typeof(thermal), thermal_name, port)
     @test_throws ArgumentError PSIP.throw_if_not_attached(thermal, port)
@@ -286,17 +270,11 @@ end
     attr = first(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp))
     PSIP.remove_supplemental_attribute!(port, t_th_exp, attr)
     @test length(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp)) == 0
-
-    # t_th_exp = get_technology(SupplyTechnology, port, "expensive_thermal")
-    # attr = first(get_supplemental_attributes(RetirementPotential, port))
-    # PSIP.remove_supplemental_attribute!(port, t_th_exp, attr)
-    # @test length(PSIP.get_supplemental_attributes(RetirementPotential, t_th_exp)) == 1
 end
 
 @testset "PowerSystems topology types are re-exported" begin
-    # Every `PSY.Topology` type — abstract and concrete — so a user building a portfolio
-    # never needs the `PSY.` prefix. Walked from the type tree rather than listed, so a
-    # topology type PowerSystems adds later fails here until it is re-exported too.
+    # Walked from the type tree rather than listed, so a topology type PowerSystems adds later
+    # fails here until it is re-exported too.
     topology_types(T) =
         vcat([T], [topology_types(S) for S in InteractiveUtils.subtypes(T)]...)
     for T in unique(topology_types(PSY.Topology))

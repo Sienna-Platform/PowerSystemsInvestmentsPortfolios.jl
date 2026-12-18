@@ -39,8 +39,8 @@ get_parameter_type(::Type{DemandSideTechnology{T}}) where {T} = T
 
 """
 Calculates the amount of existing capacity (in MW) associated with a given Technology in the Portfolio.
-For generators this is the sum of the devices' maximum active power; for storage and branches
-it is the sum of their ratings.
+For generators this is the sum of the devices' maximum active power, for storage the sum of
+their maximum output (discharge) power, and for branches the sum of their ratings.
 Technology must have an ExistingDevices supplemental attribute attached to it to be non-zero.
 This attribute contains a list of names of existing assets in the base system that correspond to this technology.
 For generators and the loads of a DemandSideTechnology this is the maximum active power, not
@@ -77,11 +77,12 @@ function get_existing_capacity_mw(
         end
 
         comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
-
-        # Check if any of the components returned nothing
-        filtered_comp = filter(x -> !isnothing(x), comp)
-        if length(filtered_comp) != length(gen_names)
-            @error "Not all names in ExistingDevices matched generators in the base system"
+        missing_names = gen_names[isnothing.(comp)]
+        if !isempty(missing_names)
+            error(
+                "ExistingDevices of $(get_name(t)) lists $(join(missing_names, ", ")), which " *
+                "are not $(get_parameter_type(t)) components of the base system",
+            )
         end
 
         return sum(_existing_capacity_mw(c) for c in comp)
@@ -90,9 +91,8 @@ function get_existing_capacity_mw(
     end
 end
 
-# Capacity in MW of one existing device: maximum active power for generators and loads, the
-# maximum output for storage, the circuit rating for transformers, and the rating for
-# everything else (lines).
+# Capacity in MW of one existing device: maximum active power for generators and loads, maximum
+# output for storage, and the rating otherwise (the circuit's for transformers).
 _existing_capacity_mw(device::PSY.StaticInjection) = PSY.get_max_active_power(device, u"MW")
 _existing_capacity_mw(device::PSY.Storage) =
     PSY.get_output_active_power_limits(device, u"MW").max
@@ -103,7 +103,7 @@ _existing_capacity_mw(device::PSY.Device) = PSY.get_rating(device, u"MW")
 """
 Capacity (MW) of the existing units of a source technology that a RetrofitPotential lists as
 eligible for retrofit: their maximum active power, as [`get_existing_capacity_mw`](@ref) counts
-them. Errors if a listed unit isn't in the base system.
+them. Errors if a listed unit is repeated or isn't in the base system.
 
 # Arguments
 
@@ -117,6 +117,10 @@ function get_retrofit_capacity_mw(
     attribute::RetrofitPotential,
 )
     names = get_eligible_generators(attribute)
+    repeated = unique(filter(n -> count(==(n), names) > 1, names))
+    if !isempty(repeated)
+        error("Retrofit units $(join(repeated, ", ")) of $(get_name(source)) are repeated")
+    end
     units = PSY.get_component.(get_parameter_type(source), Ref(get_base_system(p)), names)
     missing_units = names[isnothing.(units)]
     if !isempty(missing_units)
@@ -149,7 +153,6 @@ function get_existing_capacity_mwh(p::Portfolio, t::StorageTechnology)
         gen_names = get_existing_devices(only(attr))
         comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
 
-        # Check if any of the components returned nothing
         filtered_comp = filter(x -> !isnothing(x), comp)
         if length(filtered_comp) != length(gen_names)
             @error "Not all names in ExistingDevices matched generators in the base system"
@@ -167,10 +170,10 @@ Calculates the peak demand (in MW) associated with a given Technology in the Por
 
 A technology with an ExistingDevices supplemental attribute takes its peak demand from the
 existing loads it lists in the base system: the maximum over time of their summed
-`"max_active_power"` profiles (stored per unit of the load's maximum active power), each scaled by the load's maximum active power. The loads
-do not peak at the same time, so this is at most the sum of their maximum active power. A
-load without a `"max_active_power"` time series counts at its maximum active power in every
-time step. A technology without ExistingDevices returns its `peak_demand_mw`.
+`"max_active_power"` profiles, read in MW. The profiles must carry units labels, so
+PowerSystems converts them from the units they are stored in. The loads do not peak at the
+same time, so this is at most the sum of their maximum active power. A load without a
+`"max_active_power"` time series counts at its maximum active power in every time step. A technology without ExistingDevices returns its `peak_demand_mw`.
 
 # Arguments
 
@@ -228,10 +231,7 @@ function _coincident_peak_demand(t::ProjectedDemand, loads::Vector)
             )
         end
     end
-    total = sum(
-        PSY.get_max_active_power(load, u"MW") .* TimeSeries.values(profile) for
-        (load, profile) in zip(with_profile, profiles)
-    )
+    total = sum(TimeSeries.values(profile) for profile in profiles)
     return maximum(total) + constant
 end
 
@@ -239,40 +239,31 @@ _has_load_profile(load) =
     IS.has_time_series(load, PSY.SingleTimeSeries, LOAD_PROFILE_NAME) ||
     IS.has_time_series(load, PSY.Deterministic, LOAD_PROFILE_NAME)
 
-# Normalized profile of a load: its SingleTimeSeries, or else its forecast windows in order
+# Profile of a load in MW: its SingleTimeSeries, or else its forecast windows in order
 function _load_profile(load)
     if IS.has_time_series(load, PSY.SingleTimeSeries, LOAD_PROFILE_NAME)
-        return IS.get_time_series_array(PSY.SingleTimeSeries, load, LOAD_PROFILE_NAME)
+        return PSY.get_time_series_array(
+            PSY.SingleTimeSeries,
+            load,
+            LOAD_PROFILE_NAME,
+            u"MW";
+            quantity=:ActivePower,
+        )
     end
     forecast = IS.get_time_series(PSY.Deterministic, load, LOAD_PROFILE_NAME)
-    if IS.get_interval(forecast) < IS.get_horizon(forecast)
+    if IS.get_count(forecast) > 1 && IS.get_interval(forecast) < IS.get_horizon(forecast)
         error(
             "The \"$(LOAD_PROFILE_NAME)\" forecast of $(PSY.get_name(load)) has " *
             "overlapping windows, so it cannot be used as a load profile",
         )
     end
+    factor =
+        PSY.get_time_series_conversion_factor(load, forecast, u"MW"; quantity=:ActivePower)
     windows = [
-        IS.get_time_series_array(load, forecast; start_time=initial_time) for
+        IS.get_time_series_array(load, forecast; start_time=initial_time) .* factor for
         initial_time in IS.get_initial_times(forecast)
     ]
     return vcat(windows...)
-end
-
-function scale_conforming_load(t::ProjectedDemand, p::Portfolio, year::Int64)
-    if get_conformity(t) == PSY.LoadConformity.NON_CONFORMING
-        @warn "Load is not conforming, returning original peak demand without scaling."
-        return get_peak_demand_mw(p, t)
-    else
-        peak_demand = get_peak_demand_mw(p, t)
-        growth_rate = get_growth_rate(t)
-        if is_new(t)
-            reference_year = get_construction_year(t)
-        else
-            reference_year = get_base_year_for_load(t, p)
-        end
-        scaled_demand = peak_demand * (1 + growth_rate)^(year - reference_year)
-        return scaled_demand
-    end
 end
 
 """
@@ -337,11 +328,6 @@ get_fixed_cost_discharge(t::StorageTechnology, units::_UNIT_OPTIONS) =
     PSY.get_proportional_term(
         PSY.get_value_curve(PSY.get_discharge_variable_cost(get_operation_costs(t, units))),
     )
-
-"""
-Get the base year for a ProjectedDemand, which is the same as the base year for the portfolio it belongs to.
-"""
-get_base_year_for_load(t::ProjectedDemand, p::Portfolio) = get_base_year(p)
 
 """
 Calculate the weighted average cost of capital (WACC) for a Technology based on its TechnologyFinancialData.

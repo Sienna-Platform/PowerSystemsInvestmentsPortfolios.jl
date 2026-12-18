@@ -24,7 +24,7 @@ import PowerSystems: get_name
 
 sys = build_system(PSITestSystems, "c_sys5_re")
 
-portfolio = Portfolio(sys; financial_data=PortfolioFinancialData(2025, 0.07, 0.05, 0.03))
+portfolio = Portfolio(sys)
 
 z1 = Area(; name="Zone_1", input_basis=u"NU")
 z2 = Area(; name="Zone_2", input_basis=u"NU")
@@ -38,6 +38,9 @@ tech_financials = TechnologyFinancialData(;
     debt_rate=0.07,
     return_on_equity=0.10,
     tax_rate=0.257,
+    discount_rate=0.07,
+    inflation_rate=0.025,
+    interest_rate=0.05,
 )
 
 t_thermal = SupplyTechnology{PSY.ThermalStandard}(;
@@ -49,7 +52,7 @@ t_thermal = SupplyTechnology{PSY.ThermalStandard}(;
     region=[z1],
     capital_costs=CapitalCost(; capital_cost=LinearCurve(6_937_377.0)),
     operation_costs=ThermalGenerationCost(;
-        variable_operation_cost=FuelCurve(LinearCurve(10.5), 1.12),
+        variable_operation_cost=FuelCurve(LinearCurve(10.5), MMBtu, 1.12),
         fixed=0.0,
         start_up=0.0,
         shut_down=0.0,
@@ -80,6 +83,9 @@ t_demand = ProjectedDemand{PSY.PowerLoad}(;
     power_systems_type="PowerLoad",
     region=[z1],
     value_of_lost_load=50_000.0,
+    # A demand without ExistingDevices is new, so it needs a peak and a conformity
+    peak_demand_mw=1_000.0,
+    conformity=PSY.LoadConformity.CONFORMING,
 )
 add_technology!(portfolio, t_demand)
 
@@ -208,11 +214,12 @@ add_time_series!(
     features=Dict("year" => "2028", "rep_day" => 2),
 )
 
-# ### Demand profile — note the key name is `"ops_peak_load"`
+# ### Demand profile — note the key name is `"ops_demand"`
 #
 # !!! note "Demand time series key"
-#     Demand time series use the name `"ops_peak_load"`. This is the name
-#     `PowerSystemsInvestments.jl` looks for when building demand constraints.
+#     Demand time series must use the key name `"ops_demand"` and be normalized to the
+#     demand's peak (1.0 at the peak hour). `PowerSystemsInvestments.jl` scales them by the
+#     demand's peak demand when it initializes the demand.
 
 demand_shape = [
     0.58,
@@ -234,7 +241,7 @@ demand_shape = [
     0.84,
     0.88,
     0.91,
-    0.92,
+    1.00,
     0.90,
     0.85,
     0.76,
@@ -242,9 +249,9 @@ demand_shape = [
 ]
 
 ts_demand_2024 =
-    SingleTimeSeries("ops_peak_load", TimeArray(ops_timestamps_2024, demand_shape))
+    SingleTimeSeries("ops_demand", TimeArray(ops_timestamps_2024, demand_shape))
 ts_demand_2028 =
-    SingleTimeSeries("ops_peak_load", TimeArray(ops_timestamps_2028, demand_shape))
+    SingleTimeSeries("ops_demand", TimeArray(ops_timestamps_2028, demand_shape))
 
 add_time_series!(
     portfolio,
@@ -295,7 +302,7 @@ println(wind_cf_ta)
 demand_values = get_time_series_values(
     SingleTimeSeries,
     t_demand,
-    "ops_peak_load";
+    "ops_demand";
     features=Dict("year" => "2024", "rep_day" => 1),
 )
 println("Demand shape (first 6 hours): ", round.(demand_values[1:6]; digits=3))
@@ -317,7 +324,7 @@ println("Operational capacity factor series count: ", length(cf_series))
 # |-------------|-----------|------------------|
 # | `"inv_capex"` | Investment | `SupplyTechnology`, `StorageTechnology`, `TransmissionTechnology` |
 # | `"ops_variable_cap_factor"` | Operational | `SupplyTechnology`, `StorageTechnology`, `TransmissionTechnology` |
-# | `"ops_peak_load"` | Operational | `ProjectedDemand` |
+# | `"ops_demand"` | Operational | `ProjectedDemand` |
 #
 # Names are conventions understood by `PowerSystemsInvestments.jl`. Non-standard names are
 # ignored by the optimizer unless a formulation explicitly references them.

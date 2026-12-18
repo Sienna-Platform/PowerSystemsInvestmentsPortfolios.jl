@@ -22,39 +22,25 @@ Stores metadata about the portfolio.
   - `name::Union{Nothing, String}`: Name of the portfolio
   - `description::Union{Nothing, String}`: Description of the portfolio
   - `data_source::Union{Nothing, String}`: Source of the portfolio data
+  - `uuid::Base.UUID`: Identity of the portfolio
 """
 mutable struct PortfolioMetadata <: IS.InfrastructureSystemsType
     name::Union{Nothing, String}
     description::Union{Nothing, String}
     data_source::Union{Nothing, String}
+    uuid::Base.UUID
 end
 
-"""
-    PortfolioFinancialData
-
-Stores financial data about the portfolio.
-
-# Fields
-
-  - `base_year::Int64`: Base economic year. All costs will be converted to a net present value in this year.
-  - `discount_rate::Float64`: Discount rate for financial calculations
-  - `inflation_rate::Float64`: Inflation rate for cost adjustments
-  - `interest_rate::Float64`: Interest rate for financing calculations
-"""
-mutable struct PortfolioFinancialData <: IS.InfrastructureSystemsType
-    base_year::Int64
-    discount_rate::Float64
-    inflation_rate::Float64
-    interest_rate::Float64
+function PortfolioMetadata(name, description, data_source)
+    return PortfolioMetadata(name, description, data_source, IS.make_uuid())
 end
 
 mutable struct Portfolio <: IS.ComponentContainer
     aggregation::Type{<:Union{PSY.ACBus, PSY.AggregationTopology}}
     data::IS.SystemData # Inputs to the model
-    base_system::PSY.System #Base system storing existing data
-    investment_schedule::Union{Nothing, InvestmentScheduleResults} # Investment decisions container i.e., model outputs. Container TBD
+    base_system::PSY.System # Base system storing existing data
+    investment_schedule::Union{Nothing, InvestmentScheduleResults} # Model outputs
     time_series_directory::Union{Nothing, String}
-    financial_data::Union{Nothing, PortfolioFinancialData}
     metadata::PortfolioMetadata
     internal::IS.InfrastructureSystemsInternal
 
@@ -65,7 +51,6 @@ mutable struct Portfolio <: IS.ComponentContainer
         investment_schedule::Union{Nothing, InvestmentScheduleResults},
         internal::IS.InfrastructureSystemsInternal;
         time_series_directory=nothing,
-        financial_data=nothing,
         name=nothing,
         description=nothing,
         data_source=nothing,
@@ -77,7 +62,6 @@ mutable struct Portfolio <: IS.ComponentContainer
             base_system,
             investment_schedule,
             time_series_directory,
-            financial_data,
             PortfolioMetadata(name, description, data_source),
             internal,
         )
@@ -130,84 +114,6 @@ function Portfolio(base_system::PSY.System; kwargs...)
 end
 
 """
-Construct an empty `Portfolio` specifying financial data. Useful for building a Portfolio from scratch.
-"""
-function Portfolio(base_year, discount_rate, inflation_rate, interest_rate; kwargs...)
-    data = PSY._create_system_data_from_kwargs(; kwargs...)
-    return Portfolio(
-        DEFAULT_AGGREGATION,
-        data,
-        DEFAULT_SYSTEM(),
-        nothing,
-        InfrastructureSystemsInternal();
-        financial_data=PortfolioFinancialData(
-            base_year,
-            discount_rate,
-            inflation_rate,
-            interest_rate,
-        ),
-        kwargs...,
-    )
-end
-
-"""
-Construct an empty `Portfolio` specifying financial data and a base system. Useful for building a Portfolio from scratch.
-"""
-function Portfolio(
-    aggregation,
-    base_system,
-    base_year,
-    discount_rate,
-    inflation_rate,
-    interest_rate;
-    kwargs...,
-)
-    data = PSY._create_system_data_from_kwargs(; kwargs...)
-    return Portfolio(
-        aggregation,
-        data,
-        base_system,
-        nothing,
-        InfrastructureSystemsInternal();
-        financial_data=PortfolioFinancialData(
-            base_year,
-            discount_rate,
-            inflation_rate,
-            interest_rate,
-        ),
-        kwargs...,
-    )
-end
-
-"""
-Construct an empty `Portfolio` specifying financial data. Useful for building a Portfolio from scratch and used in the database parser.
-"""
-function Portfolio(
-    aggregation,
-    base_year,
-    discount_rate,
-    inflation_rate,
-    interest_rate;
-    kwargs...,
-)
-    data = PSY._create_system_data_from_kwargs(; kwargs...)
-    return Portfolio(
-        aggregation,
-        data,
-        DEFAULT_SYSTEM(),
-        nothing,
-        InfrastructureSystemsInternal();
-        financial_data=PortfolioFinancialData(
-            base_year,
-            discount_rate,
-            inflation_rate,
-            interest_rate,
-        ),
-        kwargs...,
-    )
-end
-
-"""
 Construct an empty `Portfolio` specifying aggregation and data. Useful for building a Portfolio from scratch and used in the database parser.
 """
 function Portfolio(data, aggregation; kwargs...)
@@ -252,34 +158,22 @@ Get the name of the portfolio.
 get_name(val::Portfolio) = val.metadata.name
 
 """
-Get the financial data of the portfolio.
-"""
-get_financial_data(val::Portfolio) = val.financial_data
-
-"""
-Get the base year of the portfolio.
-"""
-get_base_year(val::Portfolio) = val.financial_data.base_year
-
-"""
-Get the discount rate.
-"""
-get_discount_rate(val::Portfolio) = val.financial_data.discount_rate
-
-"""
-Get the inflation rate.
-"""
-get_inflation_rate(val::Portfolio) = val.financial_data.inflation_rate
-
-"""
-Get the interest rate.
-"""
-get_interest_rate(val::Portfolio) = val.financial_data.interest_rate
-
-"""
 Get the description of the portfolio.
 """
 get_description(val::Portfolio) = val.metadata.description
+
+"""
+Get the UUID of the portfolio.
+"""
+get_portfolio_uuid(val::Portfolio) = val.metadata.uuid
+
+"""
+Set the portfolio UUID.
+"""
+function set_portfolio_uuid!(val::Portfolio, uuid::Base.UUID)
+    val.metadata.uuid = uuid
+    return
+end
 
 """
 Get the investment schedule of the portfolio.
@@ -298,35 +192,6 @@ set_description!(val::Portfolio, description::AbstractString) =
     val.metadata.description = description
 
 """
-Set the financial data of the portfolio.
-"""
-set_financial_data!(val::Portfolio, financial_data::PortfolioFinancialData) =
-    val.financial_data = financial_data
-
-"""
-Set the base year of the portfolio.
-"""
-set_base_year!(val::Portfolio, base_year::Int64) = val.financial_data.base_year = base_year
-
-"""
-Set the discount rate of the portfolio.
-"""
-set_discount_rate!(val::Portfolio, discount_rate::Float64) =
-    val.financial_data.discount_rate = discount_rate
-
-"""
-Set the inflation rate of the portfolio.
-"""
-set_inflation_rate!(val::Portfolio, inflation_rate::Float64) =
-    val.financial_data.inflation_rate = inflation_rate
-
-"""
-Set the interest rate of the portfolio.
-"""
-set_interest_rate!(val::Portfolio, interest_rate::Float64) =
-    val.financial_data.interest_rate = interest_rate
-
-"""
 Set the investment schedule of the portfolio.
 """
 set_investment_schedule!(val::Portfolio, investment_schedule::InvestmentScheduleResults) =
@@ -337,9 +202,8 @@ Set the base system of the portfolio.
 """
 set_base_system!(val::Portfolio, system::PSY.System) = val.base_system = system
 
-# Holdover from the pre-document serialization path (mirrors PowerSystems' own definition in
-# base.jl). The document-based import never sets this flag, so it defaults to `false`; it stays
-# as the defensive default `add_technology!` reads for `allow_existing_time_series`.
+# Mirrors PowerSystems' definition in base.jl. The document import never sets the flag, so
+# `add_technology!` reads `false` for `allow_existing_time_series`.
 _is_deserialization_in_progress(portfolio::Portfolio) =
     get(get_ext(portfolio), "deserialization_in_progress", false)
 
@@ -374,9 +238,8 @@ function add_technology!(
     return
 end
 
-# Attach `technology` without running its addition hook. `add_technology!` is this plus
-# `handle_technology_addition!`; the document import calls this directly so it can attach
-# supplemental attributes before any technology is masked (see `mask_owned_technologies!`).
+# `add_technology!` without its addition hook: the document import attaches supplemental
+# attributes before any technology is masked (see `mask_owned_technologies!`).
 function _add_technology!(
     portfolio::Portfolio,
     technology::Technology;
@@ -750,10 +613,7 @@ end
 function handle_component_removal!(portfolio::Portfolio, technology::Technology)
     _handle_technology_removal_common!(technology)
     handle_technology_removal!(portfolio, technology)
-    # This may have to be refactored if handle_component_removal! needs to be implemented
-    # for a subtype.
     # TODO: Check if clear_services makes sense for technologies
-    # clear_services!(technology)
     return
 end
 
@@ -916,14 +776,7 @@ function check_technology_removal(
     technology::T,
 ) where {T <: Technology}
     # TODO: Implement checks if needed
-    if 1 == 2
-        throw(
-            ArgumentError(
-                "Tech $(get_name(technology)) cannot be removed for a specific logic",
-            ),
-        )
-        return
-    end
+    return
 end
 
 """
@@ -1049,9 +902,6 @@ end
 Add policy requirement to portfolio
 """
 function add_requirement!(portfolio::Portfolio, req::Requirement)
-    #return PSY.add_service!(portfolio.data, req)
-    #skip_validation = false
-    #skip_validation = _validate_or_skip!(sys, service, skip_validation)
     return IS.add_component!(portfolio.data, req, skip_validation=false)
 end
 
@@ -1096,7 +946,6 @@ function get_contributing_technologies(
     port::Portfolio,
     requirement::T,
 ) where {T <: Requirement}
-    #throw_if_not_attached(requirement, port)
     return [
         x for x in get_technologies(supports_requirements, Technology, port) if
         has_requirement(x, requirement)

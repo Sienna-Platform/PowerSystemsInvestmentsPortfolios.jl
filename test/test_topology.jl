@@ -5,6 +5,9 @@ topology_financials() = TechnologyFinancialData(;
     debt_rate=0.05,
     return_on_equity=0.1,
     tax_rate=0.2,
+    discount_rate=0.07,
+    inflation_rate=0.02,
+    interest_rate=0.04,
 )
 
 topology_supply(name, region) = SupplyTechnology{PSY.ThermalStandard}(;

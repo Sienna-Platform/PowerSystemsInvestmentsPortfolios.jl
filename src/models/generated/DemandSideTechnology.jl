@@ -37,7 +37,7 @@ An end-use technology that consumes electricity and can be built, such as hydrog
 - `capital_costs::CapitalCost`: (default: `CapitalCost(nothing)`) Capital costs for investing in a demand side technology. (USD/MW)
 - `operation_costs::PSY.LoadCost`: (default: `LoadCost(nothing)`) Fixed (USD/MW-year) and variable (USD/MWh consumed) O&M costs
 - `min_power::Float64`: (default: `0.0`) Minimum consumption as a fraction of installed capacity
-- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum decrease and increase in consumption between operation periods (MW/min)
+- `ramp_limits::UpDown`: (default: `(up=1.0, down=1.0)`) Maximum increase and decrease in consumption per minute, as fractions of installed capacity. Units: 1/min.
 - `technology_efficiency::Float64`: (default: `1.0`) MWh of electricity per unit of product. Ex: MWh per tonne of hydrogen for electrolyzers
 - `price_per_unit::PSY.ValueCurve`: (default: `LinearCurve(0.0)`) Price or value per unit of product. Ex: USD per tonne of hydrogen for electrolyzers. Units: USD/t.
 - `lifetime::Int`: (default: `100`) Maximum number of years a technology can be active once installed (years)
@@ -65,7 +65,7 @@ mutable struct DemandSideTechnology{T <: PSY.StaticInjection} <: DemandTechnolog
     operation_costs::PSY.LoadCost
     "Minimum consumption as a fraction of installed capacity"
     min_power::Float64
-    "Maximum decrease and increase in consumption between operation periods (MW/min)"
+    "Maximum increase and decrease in consumption per minute, as fractions of installed capacity. Units: 1/min."
     ramp_limits::UpDown
     "MWh of electricity per unit of product. Ex: MWh per tonne of hydrogen for electrolyzers"
     technology_efficiency::Float64
@@ -122,10 +122,10 @@ InfrastructureSystems.display_units_arg(::typeof(get_operation_costs_unitful), :
 """Get [`DemandSideTechnology`](@ref) `min_power`."""
 get_min_power(value::DemandSideTechnology) = value.min_power
 """Get [`DemandSideTechnology`](@ref) `ramp_limits` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_ramp_limits_unitful`](@ref)."""
-get_ramp_limits(value::DemandSideTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:mw_per_min), units))
+get_ramp_limits(value::DemandSideTechnology, units) = InfrastructureSystems._strip_units(get_value(value, Val(:ramp_limits), Val(:per_min), units))
 """Get [`DemandSideTechnology`](@ref) `ramp_limits` as a unit-bearing quantity in the requested `units` (e.g. `MW`). For a bare number see [`get_ramp_limits`](@ref)."""
-get_ramp_limits_unitful(value::DemandSideTechnology, units) = get_value(value, Val(:ramp_limits), Val(:mw_per_min), units)
-get_ramp_limits(value::DemandSideTechnology) = _units_arg_required(get_ramp_limits, Val(:mw_per_min))
+get_ramp_limits_unitful(value::DemandSideTechnology, units) = get_value(value, Val(:ramp_limits), Val(:per_min), units)
+get_ramp_limits(value::DemandSideTechnology) = _units_arg_required(get_ramp_limits, Val(:per_min))
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits), ::Type{DemandSideTechnology{T}}) where {T <: PSY.StaticInjection} = u"NU"
 InfrastructureSystems.display_units_arg(::typeof(get_ramp_limits_unitful), ::Type{DemandSideTechnology{T}}) where {T <: PSY.StaticInjection} = u"NU"
 """Get [`DemandSideTechnology`](@ref) `technology_efficiency`."""
@@ -172,7 +172,7 @@ set_operation_costs!(value::DemandSideTechnology, val) = value.operation_costs =
 """Set [`DemandSideTechnology`](@ref) `min_power`."""
 set_min_power!(value::DemandSideTechnology, val) = value.min_power = val
 """Set [`DemandSideTechnology`](@ref) `ramp_limits` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
-set_ramp_limits!(value::DemandSideTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:mw_per_min))
+set_ramp_limits!(value::DemandSideTechnology, val) = value.ramp_limits = set_value(value, Val(:ramp_limits), val, Val(:per_min))
 """Set [`DemandSideTechnology`](@ref) `technology_efficiency`."""
 set_technology_efficiency!(value::DemandSideTechnology, val) = value.technology_efficiency = val
 """Set [`DemandSideTechnology`](@ref) `price_per_unit` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""

@@ -23,6 +23,7 @@ This file is auto-generated. Do not edit.
         shift_efficiency::Float64
         shift_cost::PSY.ValueCurve
         requirements::Vector{Requirement}
+        financial_data::TechnologyFinancialData
         ext::Dict
         internal::InfrastructureSystemsInternal
     end
@@ -47,6 +48,7 @@ A projected demand in a region: an exogenous load profile that must be served, w
 - `shift_efficiency::Float64`: (default: `1.0`) Fraction of shifted energy that is kept. Represents energy losses due to time shifting
 - `shift_cost::PSY.ValueCurve`: (default: `LinearCurve(0.0)`) Cost of shifting demand (USD/MWh shifted)
 - `requirements::Vector{Requirement}`: (default: `Vector()`) List of requirements (i.e. reserve margin, capacity requirements, energy share requirements) that are associated with a technology
+- `financial_data::TechnologyFinancialData`: Struct containing relevant financial information for a technology
 - `ext::Dict`: (default: `Dict()`) Optional dictionary to provide additional data
 - `internal::InfrastructureSystemsInternal`: (default: `InfrastructureSystemsInternal()`) (**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference
 """
@@ -85,6 +87,8 @@ mutable struct ProjectedDemand{T <: PSY.StaticInjection} <: DemandTechnology
     shift_cost::PSY.ValueCurve
     "List of requirements (i.e. reserve margin, capacity requirements, energy share requirements) that are associated with a technology"
     requirements::Vector{Requirement}
+    "Struct containing relevant financial information for a technology"
+    financial_data::TechnologyFinancialData
     "Optional dictionary to provide additional data"
     ext::Dict
     "(**Do not modify.**) PowerSystemsInvestmentsPortfolios.jl internal reference"
@@ -92,8 +96,8 @@ mutable struct ProjectedDemand{T <: PSY.StaticInjection} <: DemandTechnology
 end
 
 
-function ProjectedDemand{T}(; name, available=true, power_systems_type, region=Vector(), peak_demand_mw=0.0, construction_year=2020, growth_rate=0.0, conformity=LoadConformity.UNDEFINED, max_demand_curtailment=0.0, curtailment_cost=LinearCurve(0.0), value_of_lost_load=1e8, flexible_fraction=0.0, max_demand_delay=0.0, max_demand_advance=0.0, shift_efficiency=1.0, shift_cost=LinearCurve(0.0), requirements=Vector(), ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.StaticInjection
-    ProjectedDemand{T}(name, available, power_systems_type, region, peak_demand_mw, construction_year, growth_rate, conformity, max_demand_curtailment, curtailment_cost, value_of_lost_load, flexible_fraction, max_demand_delay, max_demand_advance, shift_efficiency, shift_cost, requirements, ext, internal, )
+function ProjectedDemand{T}(; name, available=true, power_systems_type, region=Vector(), peak_demand_mw=0.0, construction_year=2020, growth_rate=0.0, conformity=LoadConformity.UNDEFINED, max_demand_curtailment=0.0, curtailment_cost=LinearCurve(0.0), value_of_lost_load=1e8, flexible_fraction=0.0, max_demand_delay=0.0, max_demand_advance=0.0, shift_efficiency=1.0, shift_cost=LinearCurve(0.0), requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.StaticInjection
+    ProjectedDemand{T}(name, available, power_systems_type, region, peak_demand_mw, construction_year, growth_rate, conformity, max_demand_curtailment, curtailment_cost, value_of_lost_load, flexible_fraction, max_demand_delay, max_demand_advance, shift_efficiency, shift_cost, requirements, financial_data, ext, internal, )
 end
 
 """Get [`ProjectedDemand`](@ref) `name`."""
@@ -160,6 +164,8 @@ InfrastructureSystems.display_units_arg(::typeof(get_shift_cost), ::Type{Project
 InfrastructureSystems.display_units_arg(::typeof(get_shift_cost_unitful), ::Type{ProjectedDemand{T}}) where {T <: PSY.StaticInjection} = u"NU"
 """Get [`ProjectedDemand`](@ref) `requirements`."""
 get_requirements(value::ProjectedDemand) = value.requirements
+"""Get [`ProjectedDemand`](@ref) `financial_data`."""
+get_financial_data(value::ProjectedDemand) = value.financial_data
 """Get [`ProjectedDemand`](@ref) `ext`."""
 get_ext(value::ProjectedDemand) = value.ext
 """Get [`ProjectedDemand`](@ref) `internal`."""
@@ -199,6 +205,8 @@ set_shift_efficiency!(value::ProjectedDemand, val) = value.shift_efficiency = va
 set_shift_cost!(value::ProjectedDemand, val) = value.shift_cost = set_value(value, Val(:shift_cost), val, Val(:usd_per_mwh))
 """Set [`ProjectedDemand`](@ref) `requirements`."""
 set_requirements!(value::ProjectedDemand, val) = value.requirements = val
+"""Set [`ProjectedDemand`](@ref) `financial_data`."""
+set_financial_data!(value::ProjectedDemand, val) = value.financial_data = val
 """Set [`ProjectedDemand`](@ref) `ext`."""
 set_ext!(value::ProjectedDemand, val) = value.ext = val
 """Set [`ProjectedDemand`](@ref) `internal`."""
@@ -224,6 +232,7 @@ function from_openapi(po::PI.ProjectedDemand, refs::OpenAPIRefs)
         max_demand_advance = _or_default(po.max_demand_advance, 0.0),
         shift_efficiency = _or_default(po.shift_efficiency, 1.0),
         shift_cost = _or_default(_value_curve_optional(po.shift_cost), LinearCurve(0.0)),
+        financial_data = convert_nested_data(po.financial_data),
     )
 end
 
@@ -246,5 +255,6 @@ function to_openapi(value::ProjectedDemand{T}, refs::OpenAPIRefs) where {T <: PS
         max_demand_advance = get_max_demand_advance(value, u"NU"),
         shift_efficiency = get_shift_efficiency(value),
         shift_cost = _curve_to_openapi(PI.ProjectedDemandShiftCost, get_shift_cost(value, u"NU")),
+        financial_data = convert_nested_data_to_openapi(get_financial_data(value)),
     )
 end

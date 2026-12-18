@@ -7,8 +7,8 @@ CurrentModule = PowerSystemsInvestmentsPortfolios
 ## `ProjectedDemand{T}`
 
 A [`ProjectedDemand{T}`](@ref) represents an exogenous load in a region that must be
-served: its profile and peak are data, and the model only decides how it is served. It is a
-subtype of `DemandTechnology`, not a policy requirement, and is added with `add_technology!`.
+served: its profile and peak are data, and the model only decides how it is served. It is
+added to the portfolio with `add_technology!`.
 
 **Type parameter:** `T <: PSY.StaticInjection`, typically `PSY.PowerLoad`.
 
@@ -51,7 +51,7 @@ operating decision, valued at `price_per_unit` per unit of product, with
 **Type parameter:** `T <: PSY.StaticInjection`.
 
 **Key fields:** `capacity_limits`, `unit_size`, `capital_costs`, `operation_costs`
-(`PSY.LoadCost`), `min_power`, `ramp_limits` (MW/min), `technology_efficiency`,
+(`PSY.LoadCost`), `min_power`, `ramp_limits` (fractions of installed capacity per minute), `technology_efficiency`,
 `price_per_unit`, `lifetime`, `financial_data`
 
 ```@docs

@@ -725,7 +725,7 @@ function restamp_time_series(
         copy(selectdim(data, 1, rows));
         units=series.units,
         quantity_kind=series.quantity_kind,
-        unit_system=series.unit_system,
+        per_unit_of=series.per_unit_of,
         value_axes=series.value_axes,
     )
 end

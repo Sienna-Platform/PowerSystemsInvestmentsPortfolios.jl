@@ -107,10 +107,10 @@
         {
           "name": "ramp_limits",
           "type": "UpDown",
-          "description": "Maximum decrease and increase in output between operation periods. Fraction of nameplate capacity per hour",
+          "description": "Maximum increase and decrease in output per minute, as fractions of installed capacity. Units: 1/min.",
           "default": "(up=1.0, down=1.0)",
           "needs_conversion": true,
-          "conversion_unit": ":mw_per_min"
+          "conversion_unit": ":per_min"
         },
         {
           "name": "time_limits",
@@ -538,10 +538,10 @@
         {
           "name": "ramp_limits",
           "type": "UpDown",
-          "description": "Maximum decrease and increase in consumption between operation periods (MW/min)",
+          "description": "Maximum increase and decrease in consumption per minute, as fractions of installed capacity. Units: 1/min.",
           "default": "(up=1.0, down=1.0)",
           "needs_conversion": true,
-          "conversion_unit": ":mw_per_min"
+          "conversion_unit": ":per_min"
         },
         {
           "name": "technology_efficiency",
@@ -895,7 +895,8 @@
       "required": [
         "name",
         "power_systems_type",
-        "value_of_lost_load"
+        "value_of_lost_load",
+        "financial_data"
       ],
       "docstring": "A projected demand in a region: an exogenous load profile that must be served, with optional voluntary curtailment and time shifting. Its peak comes from its existing loads in the base system or, for a new demand, from peak_demand_mw.",
       "properties": [
@@ -1010,6 +1011,11 @@
           "type": "Vector{Requirement}",
           "description": "List of requirements (i.e. reserve margin, capacity requirements, energy share requirements) that are associated with a technology",
           "default": "Vector()"
+        },
+        {
+          "name": "financial_data",
+          "type": "TechnologyFinancialData",
+          "description": "Struct containing relevant financial information for a technology"
         },
         {
           "name": "ext",
