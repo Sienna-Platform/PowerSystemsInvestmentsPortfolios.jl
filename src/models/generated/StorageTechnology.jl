@@ -23,6 +23,7 @@ This file is auto-generated. Do not edit.
         capacity_limits_energy::Union{MinMax, Dict{PSY.Topology, MinMax}}
         duration_limits::MinMax
         efficiency::InOut
+        storage_level_limits::MinMax
         losses::Float64
         lifetime::Int
         requirements::Vector{Requirement}
@@ -51,6 +52,7 @@ Candidate storage technology in a region.
 - `capacity_limits_energy::Union{MinMax, Dict{PSY.Topology, MinMax}}`: (default: `(min = 0.0, max = 1e8)`) allowable installed energy capacity for a storage technology (MWh)
 - `duration_limits::MinMax`: (default: `(min=0,max=60000.0)`) Minimum and maximum duration limits (energy to discharge capacity ratio) for a storage technology (minutes). Units: min.
 - `efficiency::InOut`: (default: `(in=1, out=1)`) Efficiency of charging storage, fraction of total charge (in) and discharge (out) capacity
+- `storage_level_limits::MinMax`: (default: `(min=0.0, max=1.0)`) Minimum and maximum storage level as fractions of the energy capacity
 - `losses::Float64`: (default: `0.0`) Self-discharge of storage (fraction of energy stored per hour)
 - `lifetime::Int`: (default: `100`) Maximum number of years a technology can be active once installed (years)
 - `requirements::Vector{Requirement}`: (default: `Vector()`) List of requirements (i.e. reserve margin, capacity requirements, energy share requirements) that are associated with a technology
@@ -93,6 +95,8 @@ mutable struct StorageTechnology{T <: PSY.Storage} <: ResourceTechnology
     duration_limits::MinMax
     "Efficiency of charging storage, fraction of total charge (in) and discharge (out) capacity"
     efficiency::InOut
+    "Minimum and maximum storage level as fractions of the energy capacity"
+    storage_level_limits::MinMax
     "Self-discharge of storage (fraction of energy stored per hour)"
     losses::Float64
     "Maximum number of years a technology can be active once installed (years)"
@@ -108,8 +112,8 @@ mutable struct StorageTechnology{T <: PSY.Storage} <: ResourceTechnology
 end
 
 
-function StorageTechnology{T}(; name, region=Vector(), available, power_systems_type, prime_mover_type=PrimeMovers.OT, storage_tech=StorageTech.OTHER_CHEM, capital_costs=StorageCapitalCost(nothing), operation_costs=StorageCost(nothing), min_discharge_fraction=0.0, unit_size_charge=nothing, unit_size_discharge=0.0, unit_size_energy=0.0, capacity_limits_charge=(min = 0.0, max = 1e8), capacity_limits_discharge=(min = 0.0, max = 1e8), capacity_limits_energy=(min = 0.0, max = 1e8), duration_limits=(min=0,max=60000.0), efficiency=(in=1, out=1), losses=0.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.Storage
-    StorageTechnology{T}(name, region, available, power_systems_type, prime_mover_type, storage_tech, capital_costs, operation_costs, min_discharge_fraction, unit_size_charge, unit_size_discharge, unit_size_energy, capacity_limits_charge, capacity_limits_discharge, capacity_limits_energy, duration_limits, efficiency, losses, lifetime, requirements, financial_data, ext, internal, )
+function StorageTechnology{T}(; name, region=Vector(), available, power_systems_type, prime_mover_type=PrimeMovers.OT, storage_tech=StorageTech.OTHER_CHEM, capital_costs=StorageCapitalCost(nothing), operation_costs=StorageCost(nothing), min_discharge_fraction=0.0, unit_size_charge=nothing, unit_size_discharge=0.0, unit_size_energy=0.0, capacity_limits_charge=(min = 0.0, max = 1e8), capacity_limits_discharge=(min = 0.0, max = 1e8), capacity_limits_energy=(min = 0.0, max = 1e8), duration_limits=(min=0,max=60000.0), efficiency=(in=1, out=1), storage_level_limits=(min=0.0, max=1.0), losses=0.0, lifetime=100, requirements=Vector(), financial_data, ext=Dict(), internal=InfrastructureSystemsInternal(), ) where T <: PSY.Storage
+    StorageTechnology{T}(name, region, available, power_systems_type, prime_mover_type, storage_tech, capital_costs, operation_costs, min_discharge_fraction, unit_size_charge, unit_size_discharge, unit_size_energy, capacity_limits_charge, capacity_limits_discharge, capacity_limits_energy, duration_limits, efficiency, storage_level_limits, losses, lifetime, requirements, financial_data, ext, internal, )
 end
 
 """Get [`StorageTechnology`](@ref) `name`."""
@@ -186,6 +190,8 @@ InfrastructureSystems.display_units_arg(::typeof(get_duration_limits), ::Type{St
 InfrastructureSystems.display_units_arg(::typeof(get_duration_limits_unitful), ::Type{StorageTechnology{T}}) where {T <: PSY.Storage} = u"NU"
 """Get [`StorageTechnology`](@ref) `efficiency`."""
 get_efficiency(value::StorageTechnology) = value.efficiency
+"""Get [`StorageTechnology`](@ref) `storage_level_limits`."""
+get_storage_level_limits(value::StorageTechnology) = value.storage_level_limits
 """Get [`StorageTechnology`](@ref) `losses`."""
 get_losses(value::StorageTechnology) = value.losses
 """Get [`StorageTechnology`](@ref) `lifetime` as a bare number in the requested `units` (e.g. domain-provided units such as `MW`). Returns a bare number only when such a method is registered; otherwise returns the quantity wrapper. For the unit-bearing value see [`get_lifetime_unitful`](@ref)."""
@@ -238,6 +244,8 @@ set_capacity_limits_energy!(value::StorageTechnology, val) = value.capacity_limi
 set_duration_limits!(value::StorageTechnology, val) = value.duration_limits = set_value(value, Val(:duration_limits), val, Val(:min))
 """Set [`StorageTechnology`](@ref) `efficiency`."""
 set_efficiency!(value::StorageTechnology, val) = value.efficiency = val
+"""Set [`StorageTechnology`](@ref) `storage_level_limits`."""
+set_storage_level_limits!(value::StorageTechnology, val) = value.storage_level_limits = val
 """Set [`StorageTechnology`](@ref) `losses`."""
 set_losses!(value::StorageTechnology, val) = value.losses = val
 """Set [`StorageTechnology`](@ref) `lifetime` from a units-tagged value (e.g. `100.0u"MW"`); a curve is given in natural units."""
@@ -272,6 +280,7 @@ function from_openapi(po::PI.StorageTechnology, refs::OpenAPIRefs)
         capacity_limits_energy = _or_default(_capacity_bound_from_po(po.capacity_limits_energy, refs), (min = 0.0, max = 1e8)),
         duration_limits = _or_default(_minmax_from_po(po.duration_limits), (min=0,max=60000.0)),
         efficiency = _or_default(_inout_from_po(po.efficiency), (in=1, out=1)),
+        storage_level_limits = _or_default(_minmax_from_po(po.storage_level_limits), (min=0.0, max=1.0)),
         losses = _or_default(po.losses, 0.0),
         lifetime = _or_default(po.lifetime, 100),
         financial_data = convert_nested_data(po.financial_data),
@@ -298,6 +307,7 @@ function to_openapi(value::StorageTechnology{T}, refs::OpenAPIRefs) where {T <: 
         capacity_limits_energy = PI.StorageTechnologyCapacityLimitsEnergy(_capacity_bound_po_value(get_capacity_limits_energy(value, u"NU"), refs)),
         duration_limits = _minmax_po(get_duration_limits(value, u"NU")),
         efficiency = _inout_po(get_efficiency(value)),
+        storage_level_limits = _minmax_po(get_storage_level_limits(value)),
         losses = get_losses(value),
         lifetime = get_lifetime(value, u"NU"),
         financial_data = convert_nested_data_to_openapi(get_financial_data(value)),

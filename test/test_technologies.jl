@@ -162,6 +162,34 @@
     @test PSIP.get_charge_capital_cost(PSIP.get_capital_costs(storage), u"NU") ==
           LinearCurve(1.0)
 
+    hydro = HydroTechnology{PSY.HydroPumpTurbine}(
+        name="hydro",
+        power_systems_type="HydroPumpTurbine",
+        financial_data=tech_financial_data,
+        region=[area_a],
+    )
+    @test PSIP.get_prime_mover_type(hydro) == PrimeMovers.HY
+    @test PSIP.get_pump_efficiency(hydro) == 1.0
+    @test PSIP.get_reservoir_level_limits(hydro) == (min=0.0, max=1.0)
+    PSIP.set_reservoir_duration_limits!(hydro, (min=2.0u"hr", max=10.0u"hr"))
+    @test PSIP.get_capital_costs(hydro) isa PSIP.HydroCapitalCost
+    turbine_only = PSIP.HydroCapitalCost(; turbine_capital_cost=LinearCurve(1.0))
+    @test PSIP.get_reservoir_capital_cost(turbine_only, u"NU") == LinearCurve(0.0)
+    @test PSIP.get_pump_capital_cost(turbine_only, u"NU") == LinearCurve(0.0)
+    @test PSIP.get_interconnection_cost(turbine_only, u"NU") == 0.0
+    @test_throws UndefKeywordError PSIP.HydroCapitalCost(;
+        reservoir_capital_cost=LinearCurve(3.0),
+    )
+    PSIP.set_capital_costs!(
+        hydro,
+        PSIP.HydroCapitalCost(LinearCurve(1.0), LinearCurve(3.0), LinearCurve(2.0), 4.0),
+    )
+    @test PSIP.get_reservoir_capital_cost(PSIP.get_capital_costs(hydro), u"NU") ==
+          LinearCurve(3.0)
+    @test PSIP.get_reservoir_duration_limits(hydro, u"NU") == (min=120.0, max=600.0)
+    @test PSIP.get_reservoir_duration_limits(hydro, u"hr") == (min=2.0, max=10.0)
+    @test PSIP.get_parameter_type(hydro) === PSY.HydroPumpTurbine
+
     demand_req = ProjectedDemand{PSY.PowerLoad}(
         financial_data=tech_financial_data,
         name="demand_req",

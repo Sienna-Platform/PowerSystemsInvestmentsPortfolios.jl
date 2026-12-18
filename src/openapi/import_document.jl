@@ -13,6 +13,7 @@ const DOCUMENT_PLAN = [
     (MaximumCapacityRequirements, "MaximumCapacityRequirements"),
     (SupplyTechnology, "SupplyTechnology"),
     (StorageTechnology, "StorageTechnology"),
+    (HydroTechnology, "HydroTechnology"),
     (ColocatedSupplyStorageTechnology, "ColocatedSupplyStorageTechnology"),
     (ProjectedDemand, "ProjectedDemand"),
     (DemandSideTechnology, "DemandSideTechnology"),

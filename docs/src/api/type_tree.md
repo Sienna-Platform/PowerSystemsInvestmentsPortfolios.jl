@@ -11,7 +11,9 @@ Full type hierarchies for the main PSIP abstract types.
 ```
 Technology (abstract) <: IS.InfrastructureSystemsComponent
 ├── ResourceTechnology (abstract)
-│   ├── SupplyTechnology{T <: PSY.Generator}
+│   ├── GenerationTechnology (abstract)
+│   │   ├── SupplyTechnology{T <: PSY.Generator}
+│   │   └── HydroTechnology{T <: PSY.HydroGen}
 │   ├── StorageTechnology{T <: PSY.Storage}
 │   └── ColocatedSupplyStorageTechnology{T <: PSY.Generator}
 ├── TransmissionTechnology (abstract)
@@ -69,6 +71,7 @@ IS.SupplementalAttribute
 IS.DeviceParameter
 ├── InvestmentCost
 │   ├── CapitalCost
+│   ├── HydroCapitalCost
 │   └── StorageCapitalCost
 └── FinancialData
     └── TechnologyFinancialData

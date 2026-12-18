@@ -165,6 +165,47 @@ convert_value_curve(vc::PC.AverageRateCurve) = AverageRateCurve(
     _optional_from_wire(vc.input_at_zero),
 )
 
+# ── time-series FunctionData/ValueCurve: an `association_id` resolves to its
+# `TimeSeriesKey` in the store bound for the import ───────────────────────────────
+
+_time_series_key(id, what::AbstractString) =
+    IS.get_time_series_key(_current_import_store(), _require(id, "$what.association_id"))
+
+_optional_time_series_key(::_NoWireValue) = nothing
+_optional_time_series_key(id::Integer) = IS.get_time_series_key(_current_import_store(), id)
+
+convert_value_curve(fd::IC.TimeSeriesLinearFunctionData) =
+    TimeSeriesFunctionData{LinearFunctionData}(
+        _time_series_key(fd.association_id, "TimeSeriesLinearFunctionData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesQuadraticFunctionData) =
+    TimeSeriesFunctionData{QuadraticFunctionData}(
+        _time_series_key(fd.association_id, "TimeSeriesQuadraticFunctionData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesPiecewiseLinearData) =
+    TimeSeriesFunctionData{PiecewiseLinearData}(
+        _time_series_key(fd.association_id, "TimeSeriesPiecewiseLinearData"),
+    )
+convert_value_curve(fd::IC.TimeSeriesPiecewiseStepData) =
+    TimeSeriesFunctionData{PiecewiseStepData}(
+        _time_series_key(fd.association_id, "TimeSeriesPiecewiseStepData"),
+    )
+
+convert_value_curve(vc::PC.TimeSeriesInputOutputCurve) = TimeSeriesInputOutputCurve(
+    convert_value_curve(vc.function_data),
+    _optional_from_wire(vc.input_at_zero),
+)
+convert_value_curve(vc::PC.TimeSeriesIncrementalCurve) = TimeSeriesIncrementalCurve(
+    convert_value_curve(vc.function_data),
+    _optional_time_series_key(vc.initial_input_association_id),
+    _optional_time_series_key(vc.input_at_zero_association_id),
+)
+convert_value_curve(vc::PC.TimeSeriesAverageRateCurve) = TimeSeriesAverageRateCurve(
+    convert_value_curve(vc.function_data),
+    _optional_time_series_key(vc.initial_input_association_id),
+    _optional_time_series_key(vc.input_at_zero_association_id),
+)
+
 # oneOf wrappers — `PC.ValueCurve` and every field-specific wrapper the platform models
 # generate for a curve-typed field (`PI.RetirementPotentialRetirementCost`, ...): unwrap to
 # the concrete variant above.
@@ -185,9 +226,9 @@ _value_curve_optional(po) = convert_value_curve(po)
 # covered. `SupplyTechnology.operation_costs` is typed as the abstract `PSY.OperationalCost`
 # (not narrowed to these four), but on import it arrives wrapped in `PC.GenericOperationCost`,
 # whose oneOf discriminator (`cost_type`) only resolves `HYDRO_GEN`/`RENEWABLE`/`THERMAL` —
-# `LoadCost` and `HydroReservoirCost` are real PSY cost types with real PC wire structs, but
-# their discriminators (`LOAD`/`HYDRO_RES`) aren't in that oneOf, so `OpenAPI.from_json` can
-# never produce them for this field; converters for them would be unreachable dead code until
+# `LoadCost` is a real PSY cost type with a real PC wire struct, but
+# its discriminator (`LOAD`) isn't in that oneOf, so `OpenAPI.from_json` can
+# never produce it for this field; a converter for it would be unreachable dead code until
 # `GenericOperationCost` is regenerated upstream in PowerOpenAPIModels/SiennaSchemas to add
 # those branches. `MarketBidCost`/`ImportExportCost` have no PSY OpenAPI converters yet either.
 # The reserve ORDC `variable` special-casing is PSY-only and does not apply here.
@@ -270,12 +311,23 @@ function _fuel_units(f::PC.FuelCurve)
     )
 end
 
+"""
+`fuel_cost` and `fuel_cost_time_series` are exclusive: a fixed price, or the association id of
+a price series, resolved against the store bound for the import.
+"""
+_fuel_cost_fields(fuel_cost, ::_NoWireValue) = (; fuel_cost=convert_cost(fuel_cost))
+_fuel_cost_fields(::_NoWireValue, id::Integer) =
+    (; fuel_cost_time_series=IS.get_time_series_key(_current_import_store(), id))
+_fuel_cost_fields(_, _) = error(
+    "convert_cost: a FuelCurve needs exactly one of fuel_cost and fuel_cost_time_series",
+)
+
 function convert_cost(f::PC.FuelCurve)
     return FuelCurve(;
         value_curve=convert_value_curve(_require(f.value_curve, "FuelCurve.value_curve")),
         power_units=_power_units_marker(f.power_units),
         fuel_units=_fuel_units(f),
-        fuel_cost=convert_cost(_require(f.fuel_cost, "FuelCurve.fuel_cost")),
+        _fuel_cost_fields(f.fuel_cost, f.fuel_cost_time_series)...,
         startup_fuel_offtake=_startup_fuel_offtake(f.startup_fuel_offtake),
         vom_cost=_vom_cost(f.vom_cost),
     )
@@ -333,6 +385,14 @@ function convert_cost(po::PC.HydroGenerationCost)
             ),
         ),
         fixed=_or_default(po.fixed, 0.0),
+    )
+end
+
+function convert_cost(po::PC.HydroReservoirCost)
+    return HydroReservoirCost(;
+        level_shortage_cost=_or_default(po.level_shortage_cost, 0.0),
+        level_surplus_cost=_or_default(po.level_surplus_cost, 0.0),
+        spillage_cost=_or_default(po.spillage_cost, 0.0),
     )
 end
 
@@ -394,11 +454,13 @@ function convert_nested_data(po)
         "$(nameof(typeof(po))) — every financial data record must be converted, not skipped",
     )
 end
-# ── investment costs: CapitalCost / StorageCapitalCost ────────────────────────
+# ── investment costs: CapitalCost / StorageCapitalCost / HydroCapitalCost ─────
 #
 # Nested cost structs that embed `ValueCurve`s, so unlike `TechnologyFinancialData`
 # (scalar fields only) they recurse through `convert_value_curve`. `interconnection_cost`
 # is schema-optional (defaults to 0.0), so an omitted PO value imports as 0.0.
+
+convert_nested_data(w::IC.OneOfAPIModel) = convert_nested_data(w.value)
 
 function convert_nested_data(po::PC.CapitalCost)
     return CapitalCost(;
@@ -421,6 +483,22 @@ function convert_nested_data(po::PC.StorageCapitalCost)
         ),
         energy_capital_cost=convert_value_curve(
             _require(po.energy_capital_cost, "StorageCapitalCost.energy_capital_cost"),
+        ),
+        interconnection_cost=_or_default(po.interconnection_cost, 0.0),
+    )
+end
+function convert_nested_data(po::PC.HydroCapitalCost)
+    return HydroCapitalCost(;
+        turbine_capital_cost=convert_value_curve(
+            _require(po.turbine_capital_cost, "HydroCapitalCost.turbine_capital_cost"),
+        ),
+        reservoir_capital_cost=_or_default(
+            _value_curve_optional(po.reservoir_capital_cost),
+            LinearCurve(0.0),
+        ),
+        pump_capital_cost=_or_default(
+            _value_curve_optional(po.pump_capital_cost),
+            LinearCurve(0.0),
         ),
         interconnection_cost=_or_default(po.interconnection_cost, 0.0),
     )

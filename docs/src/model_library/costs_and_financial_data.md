@@ -8,11 +8,13 @@ CurrentModule = PowerSystemsInvestmentsPortfolios
 
 [`CapitalCost`](@ref) is the investment cost of supply and transmission technologies and of
 a co-located inverter. [`StorageCapitalCost`](@ref) is the investment cost of storage, with
-separate curves for charge, discharge, and energy capacity.
+separate curves for charge, discharge, and energy capacity. [`HydroCapitalCost`](@ref) is the
+investment cost of hydro, with separate curves for turbine, reservoir, and pump capacity.
 
 ```@docs
 CapitalCost
 StorageCapitalCost
+HydroCapitalCost
 ```
 
 ## Financial data

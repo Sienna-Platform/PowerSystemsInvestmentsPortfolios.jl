@@ -3,6 +3,7 @@ include("RetirementPotential.jl")
 include("RetrofitPotential.jl")
 include("ExistingDevices.jl")
 include("StorageTechnology.jl")
+include("HydroTechnology.jl")
 include("DemandSideTechnology.jl")
 include("NodalHVDCTransportTechnology.jl")
 include("AggregateTransportTechnology.jl")
@@ -43,6 +44,7 @@ export get_flexible_fraction
 export get_fuel
 export get_generation_fraction_requirement
 export get_growth_rate
+export get_initial_reservoir_level
 export get_inverter_capacity_limits
 export get_inverter_efficiency
 export get_inverter_supply_ratio
@@ -58,6 +60,7 @@ export get_max_tons_mwh
 export get_min_capacity_mw
 export get_min_discharge_fraction
 export get_min_generation_fraction
+export get_min_outflow_fraction
 export get_min_power
 export get_name
 export get_operation_costs
@@ -68,10 +71,15 @@ export get_planned_retirement_year
 export get_power_systems_type
 export get_price_per_unit
 export get_prime_mover_type
+export get_pump_capacity_ratio
+export get_pump_efficiency
 export get_ramp_limits
 export get_reactance
 export get_region
 export get_requirements
+export get_reservoir_costs
+export get_reservoir_duration_limits
+export get_reservoir_level_limits
 export get_resistance
 export get_retirement_cost
 export get_retrofit_cost
@@ -81,6 +89,7 @@ export get_shift_efficiency
 export get_start_fuel_mmbtu_per_mw
 export get_start_node
 export get_start_region
+export get_storage_level_limits
 export get_storage_tech
 export get_storage_technology
 export get_supply_technology
@@ -92,6 +101,8 @@ export get_unit_size
 export get_unit_size_charge
 export get_unit_size_discharge
 export get_unit_size_energy
+export get_unit_size_pump
+export get_unit_size_reservoir
 export get_value_of_lost_load
 export get_voltage
 export set_available!
@@ -120,6 +131,7 @@ export set_flexible_fraction!
 export set_fuel!
 export set_generation_fraction_requirement!
 export set_growth_rate!
+export set_initial_reservoir_level!
 export set_inverter_capacity_limits!
 export set_inverter_efficiency!
 export set_inverter_supply_ratio!
@@ -135,6 +147,7 @@ export set_max_tons_mwh!
 export set_min_capacity_mw!
 export set_min_discharge_fraction!
 export set_min_generation_fraction!
+export set_min_outflow_fraction!
 export set_min_power!
 export set_name!
 export set_operation_costs!
@@ -145,10 +158,15 @@ export set_planned_retirement_year!
 export set_power_systems_type!
 export set_price_per_unit!
 export set_prime_mover_type!
+export set_pump_capacity_ratio!
+export set_pump_efficiency!
 export set_ramp_limits!
 export set_reactance!
 export set_region!
 export set_requirements!
+export set_reservoir_costs!
+export set_reservoir_duration_limits!
+export set_reservoir_level_limits!
 export set_resistance!
 export set_retirement_cost!
 export set_retrofit_cost!
@@ -158,6 +176,7 @@ export set_shift_efficiency!
 export set_start_fuel_mmbtu_per_mw!
 export set_start_node!
 export set_start_region!
+export set_storage_level_limits!
 export set_storage_tech!
 export set_storage_technology!
 export set_supply_technology!
@@ -169,5 +188,7 @@ export set_unit_size!
 export set_unit_size_charge!
 export set_unit_size_discharge!
 export set_unit_size_energy!
+export set_unit_size_pump!
+export set_unit_size_reservoir!
 export set_value_of_lost_load!
 export set_voltage!

@@ -1,7 +1,8 @@
 """
 Abstract supertype for all investment cost representations.
 
-Concrete subtypes: [`CapitalCost`](@ref) and [`StorageCapitalCost`](@ref).
+Concrete subtypes: [`CapitalCost`](@ref), [`StorageCapitalCost`](@ref) and
+[`HydroCapitalCost`](@ref).
 """
 abstract type InvestmentCost <: IS.DeviceParameter end
 

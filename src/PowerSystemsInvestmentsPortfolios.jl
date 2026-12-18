@@ -71,6 +71,7 @@ export Portfolio
 export Requirement
 export Technology
 export ResourceTechnology
+export GenerationTechnology
 export DemandTechnology
 export TransmissionTechnology
 export FinancialData
@@ -80,6 +81,7 @@ export NodalACTransportTechnology
 export AggregateTransportTechnology
 export NodalHVDCTransportTechnology
 export StorageTechnology
+export HydroTechnology
 export ProjectedDemand
 export DemandSideTechnology
 export RetirementPotential
@@ -99,6 +101,7 @@ export InvestmentIntervals
 export OperationalPeriods
 export CapitalCost
 export StorageCapitalCost
+export HydroCapitalCost
 
 export get_name
 export get_description
@@ -168,6 +171,7 @@ export show_region_topology_table
 
 export get_existing_capacity_mw
 export get_existing_capacity_mwh
+export get_existing_charge_capacity_mw
 export get_retrofit_capacity_mw
 export is_new
 export get_heat_rate
@@ -223,6 +227,7 @@ include("models/financial_data/TechnologyFinancialData.jl")
 include("models/cost_functions/investment_cost.jl")
 include("models/cost_functions/CapitalCost.jl")
 include("models/cost_functions/StorageCapitalCost.jl")
+include("models/cost_functions/HydroCapitalCost.jl")
 include("openapi/refs.jl")
 include("models/generated/includes.jl")
 include("investment_schedule.jl")

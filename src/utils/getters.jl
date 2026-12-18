@@ -26,6 +26,8 @@ get_parameter_type(t::SupplyTechnology{T}) where {T} = T
 get_parameter_type(::Type{SupplyTechnology{T}}) where {T} = T
 get_parameter_type(t::StorageTechnology{T}) where {T} = T
 get_parameter_type(::Type{StorageTechnology{T}}) where {T} = T
+get_parameter_type(t::HydroTechnology{T}) where {T} = T
+get_parameter_type(::Type{HydroTechnology{T}}) where {T} = T
 get_parameter_type(t::AggregateTransportTechnology{T}) where {T} = T
 get_parameter_type(::Type{AggregateTransportTechnology{T}}) where {T} = T
 get_parameter_type(t::NodalACTransportTechnology{T}) where {T} = T
@@ -62,33 +64,60 @@ function get_existing_capacity_mw(
         @warn "Co-located technologies are not supported for ExistingDevices, assuming an existing capacity of 0"
         return 0.0
     end
+    return sum(_existing_capacity_mw(c) for c in _existing_components(p, t); init=0.0)
+end
 
-    if !is_new(t)
-        attr = IS.get_supplemental_attributes(ExistingDevices, t)
-        if length(attr) > 1
-            @warn "Multiple ExistingDevices attributes are attached to this technology, assuming a capacity of 0.0"
-            return 0.0
-        end
+"""
+Calculates the existing charge capacity (in MW) of a StorageTechnology or pumped hydro
+HydroTechnology: the sum of the maximum input (pump) power of its existing devices. Technology
+must have an ExistingDevices supplemental attribute attached to it to be non-zero. See
+[`get_existing_capacity_mw`](@ref) for the existing discharge (turbine) capacity.
 
-        gen_names = get_existing_devices(only(attr))
-        if length(gen_names) == 0
-            @warn "No names listed in ExistingDevices attribute, returning capacity of 0.0."
-            return 0.0
-        end
+# Arguments
 
-        comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
-        missing_names = gen_names[isnothing.(comp)]
-        if !isempty(missing_names)
-            error(
-                "ExistingDevices of $(get_name(t)) lists $(join(missing_names, ", ")), which " *
-                "are not $(get_parameter_type(t)) components of the base system",
-            )
-        end
+  - `p::Portfolio`: The portfolio containing the base system and technology
+  - `t::Union{StorageTechnology, HydroTechnology{PSY.HydroPumpTurbine}}`: The technology to get
+    existing charge capacity
+"""
+function get_existing_charge_capacity_mw(
+    p::Portfolio,
+    t::Union{StorageTechnology, HydroTechnology{PSY.HydroPumpTurbine}},
+)
+    return sum(
+        _existing_charge_capacity_mw(c) for c in _existing_components(p, t);
+        init=0.0,
+    )
+end
 
-        return sum(_existing_capacity_mw(c) for c in comp)
-    else
-        return 0.0
+_existing_charge_capacity_mw(device::PSY.Storage) =
+    PSY.get_input_active_power_limits(device, u"MW").max
+_existing_charge_capacity_mw(device::PSY.HydroPumpTurbine) =
+    PSY.get_active_power_limits_pump(device, u"MW").max
+
+# Base system components listed by the ExistingDevices attribute of a technology
+function _existing_components(p::Portfolio, t::Technology)
+    is_new(t) && return []
+    attr = IS.get_supplemental_attributes(ExistingDevices, t)
+    if length(attr) > 1
+        @warn "Multiple ExistingDevices attributes are attached to this technology, assuming a capacity of 0.0"
+        return []
     end
+
+    gen_names = get_existing_devices(only(attr))
+    if length(gen_names) == 0
+        @warn "No names listed in ExistingDevices attribute, returning capacity of 0.0."
+        return []
+    end
+
+    comp = PSY.get_component.(get_parameter_type(t), Ref(p.base_system), gen_names)
+    missing_names = gen_names[isnothing.(comp)]
+    if !isempty(missing_names)
+        error(
+            "ExistingDevices of $(get_name(t)) lists $(join(missing_names, ", ")), which " *
+            "are not $(get_parameter_type(t)) components of the base system",
+        )
+    end
+    return comp
 end
 
 # Capacity in MW of one existing device: maximum active power for generators and loads, maximum

@@ -48,6 +48,31 @@ end
     @test get_fixed(round_tripped) == get_fixed(renewable)
 end
 
+@testset "hydro cost conversion round trip" begin
+    generation = PSY.HydroGenerationCost(;
+        variable_operation_cost=CostCurve(LinearCurve(2.0)),
+        fixed=1.5,
+    )
+    round_tripped = PSIP.convert_cost(PSIP.convert_cost_to_openapi(generation))
+    @test round_tripped isa PSY.HydroGenerationCost
+    @test get_variable_operation_cost(round_tripped) ==
+          get_variable_operation_cost(generation)
+    @test get_fixed(round_tripped) == 1.5
+
+    reservoir = PSY.HydroReservoirCost(;
+        level_shortage_cost=100.0,
+        level_surplus_cost=10.0,
+        spillage_cost=5.0,
+    )
+    round_tripped = PSIP.convert_cost(PSIP.convert_cost_to_openapi(reservoir))
+    @test round_tripped isa PSY.HydroReservoirCost
+    @test (
+        PSY.get_level_shortage_cost(round_tripped),
+        PSY.get_level_surplus_cost(round_tripped),
+        PSY.get_spillage_cost(round_tripped),
+    ) == (100.0, 10.0, 5.0)
+end
+
 @testset "cost curve units in OpenAPI documents" begin
     # A fuel curve keeps the fuel it is given in
     for fuel_units in (PSIP.MMBtu, u"GJ")

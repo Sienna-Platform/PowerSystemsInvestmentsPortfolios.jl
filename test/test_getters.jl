@@ -99,6 +99,7 @@ end
     storage = get_technology(StorageTechnology, p_5bus, "test_storage")
     # new storage → 0
     @test get_existing_capacity_mwh(p_5bus, storage) == 0.0
+    @test get_existing_charge_capacity_mw(p_5bus, storage) == 0.0
 end
 
 @testset "existing storage capacity" begin
@@ -131,7 +132,86 @@ end
         ExistingDevices(; existing_devices=[PSY.get_name(battery)]),
     )
     @test get_existing_capacity_mw(p, storage) == 200.0
+    @test get_existing_charge_capacity_mw(p, storage) == 200.0
     @test get_existing_capacity_mwh(p, storage) == 400.0
+end
+
+@testset "existing hydro capacity" begin
+    sys = PSY.System(100.0)
+    bus = ACBus(nothing)
+    set_bustype!(bus, ACBusTypes.REF)
+    add_component!(sys, bus)
+    turbine = HydroTurbine(nothing)
+    PSY.set_name!(turbine, "turbine")
+    PSY.set_bus!(turbine, bus)
+    add_component!(sys, turbine)
+    PSY.set_active_power_limits!(turbine, (min=0.0u"MW", max=150.0u"MW"))
+    p = Portfolio(sys)
+    hydro = HydroTechnology{PSY.HydroTurbine}(;
+        name="hydro",
+        power_systems_type="HydroTurbine",
+        available=true,
+        region=PSY.Topology[bus],
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.02,
+            interest_rate=0.05,
+        ),
+    )
+    add_technology!(p, hydro)
+    @test get_existing_capacity_mw(p, hydro) == 0.0
+    PSIP.add_supplemental_attribute!(
+        p,
+        hydro,
+        ExistingDevices(; existing_devices=["turbine"]),
+    )
+    @test get_existing_capacity_mw(p, hydro) == 150.0
+end
+
+@testset "existing pumped hydro charge capacity" begin
+    sys = PSY.System(100.0)
+    bus = ACBus(nothing)
+    set_bustype!(bus, ACBusTypes.REF)
+    add_component!(sys, bus)
+    unit = HydroPumpTurbine(nothing)
+    PSY.set_name!(unit, "pumped")
+    PSY.set_bus!(unit, bus)
+    add_component!(sys, unit)
+    PSY.set_active_power_limits!(unit, (min=0.0u"MW", max=150.0u"MW"))
+    PSY.set_active_power_limits_pump!(unit, (min=0.0u"MW", max=120.0u"MW"))
+    p = Portfolio(sys)
+    hydro = HydroTechnology{PSY.HydroPumpTurbine}(;
+        name="hydro",
+        power_systems_type="HydroPumpTurbine",
+        available=true,
+        region=PSY.Topology[bus],
+        financial_data=TechnologyFinancialData(;
+            capital_recovery_period=30,
+            technology_base_year=2025,
+            debt_fraction=0.5,
+            debt_rate=0.07,
+            return_on_equity=0.1,
+            tax_rate=0.257,
+            discount_rate=0.07,
+            inflation_rate=0.02,
+            interest_rate=0.05,
+        ),
+    )
+    add_technology!(p, hydro)
+    @test get_existing_charge_capacity_mw(p, hydro) == 0.0
+    PSIP.add_supplemental_attribute!(
+        p,
+        hydro,
+        ExistingDevices(; existing_devices=["pumped"]),
+    )
+    @test get_existing_capacity_mw(p, hydro) == 150.0
+    @test get_existing_charge_capacity_mw(p, hydro) == 120.0
 end
 
 @testset "get_peak_demand_mw" begin

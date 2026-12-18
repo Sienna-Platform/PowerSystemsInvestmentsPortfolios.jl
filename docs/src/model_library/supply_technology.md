@@ -15,7 +15,6 @@ describes one buildable option: where it can be built, what it costs, and how it
 |:----------------------- |:----------------------------------- |
 | `PSY.ThermalStandard`   | Gas, coal, nuclear                  |
 | `PSY.RenewableDispatch` | Variable renewable (wind, solar PV) |
-| `PSY.HydroDispatch`     | Hydropower                          |
 
 ## Key field groups
 

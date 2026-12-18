@@ -231,6 +231,198 @@ end
     end
 end
 
+@testset "time series capital cost curves round trip" begin
+    port = build_portfolio()
+    thermal_type = SupplyTechnology{ThermalStandard}
+    thermals = [
+        PSIP.get_technology(thermal_type, port, name) for
+        name in ("cheap_thermal", "expensive_thermal")
+    ]
+    wind = PSIP.get_technology(SupplyTechnology{RenewableDispatch}, port, "wind")
+    storage =
+        PSIP.get_technology(StorageTechnology{EnergyReservoirStorage}, port, "test_storage")
+    series(name, data) = SingleTimeSeries(;
+        name=name,
+        data=TimeArray([DateTime(2030), DateTime(2035)], data),
+        resolution=Year(5),
+    )
+
+    # One series shared by two technologies
+    keys = PSIP.add_time_series!(
+        port,
+        thermals,
+        series("capital_cost", LinearFunctionData.([1.2e6, 1.0e6])),
+    )
+    for (thermal, key) in zip(thermals, keys)
+        PSIP.set_capital_costs!(thermal, PSIP.CapitalCost(TimeSeriesLinearCurve(key), 35.0))
+    end
+    key = PSIP.add_time_series!(
+        port,
+        wind,
+        series(
+            "capital_cost",
+            [
+                PiecewiseStepData([0.0, 50.0, 150.0], [1.0e6, 1.6e6]),
+                PiecewiseStepData([0.0, 50.0, 150.0], [0.8e6, 1.3e6]),
+            ],
+        ),
+    )
+    PSIP.set_capital_costs!(
+        wind,
+        PSIP.CapitalCost(TimeSeriesPiecewiseIncrementalCurve(key, nothing), 0.0),
+    )
+    key = PSIP.add_time_series!(
+        port,
+        storage,
+        series("discharge_capital_cost", LinearFunctionData.([2.0e5, 1.0e5])),
+    )
+    PSIP.set_capital_costs!(
+        storage,
+        PSIP.StorageCapitalCost(;
+            charge_capital_cost=LinearCurve(0.0),
+            discharge_capital_cost=TimeSeriesLinearCurve(key),
+            energy_capital_cost=LinearCurve(25.0),
+            interconnection_cost=0.0,
+        ),
+    )
+
+    cases = (
+        (thermal_type, "cheap_thermal", c -> PSIP.get_capital_cost(c, u"NU")),
+        (thermal_type, "expensive_thermal", c -> PSIP.get_capital_cost(c, u"NU")),
+        (SupplyTechnology{RenewableDispatch}, "wind", c -> PSIP.get_capital_cost(c, u"NU")),
+        (
+            StorageTechnology{EnergyReservoirStorage},
+            "test_storage",
+            c -> PSIP.get_discharge_capital_cost(c, u"NU"),
+        ),
+    )
+    function resolved_curves(p)
+        return map(cases) do (type, name, getter)
+            technology = PSIP.get_technology(type, p, name)
+            curve = getter(PSIP.get_capital_costs(technology))
+            return (
+                typeof(curve),
+                [
+                    get_function_data(
+                        IS.build_static_curve(curve, technology, DateTime(year)),
+                    ) for year in (2030, 2035)
+                ],
+            )
+        end
+    end
+    before = resolved_curves(port)
+    mktempdir() do dir
+        for path in joinpath.(dir, ("curves", "curves.json", "curves.snp"))
+            PSIP.to_file(port, path; force=true)
+            @test resolved_curves(PSIP.from_file(path)) == before
+        end
+    end
+end
+
+@testset "time series operating cost curves round trip" begin
+    port = build_portfolio()
+    thermal_type = SupplyTechnology{ThermalStandard}
+    cheap = PSIP.get_technology(thermal_type, port, "cheap_thermal")
+    expensive = PSIP.get_technology(thermal_type, port, "expensive_thermal")
+    storage =
+        PSIP.get_technology(StorageTechnology{EnergyReservoirStorage}, port, "test_storage")
+    series(technology, name, data) = PSIP.add_time_series!(
+        port,
+        technology,
+        SingleTimeSeries(;
+            name=name,
+            data=TimeArray([DateTime(2030), DateTime(2035)], data),
+            resolution=Year(5),
+        ),
+    )
+    thermal_cost(curve) = ThermalGenerationCost(;
+        variable_operation_cost=curve,
+        fixed=1.0,
+        start_up=0.0,
+        shut_down=0.0,
+    )
+
+    PSIP.set_operation_costs!(
+        cheap,
+        thermal_cost(
+            FuelCurve(
+                TimeSeriesLinearCurve(
+                    series(cheap, "heat_rate", LinearFunctionData.([10.0, 8.0])),
+                ),
+                PSIP.MMBtu,
+                series(cheap, "fuel_price", [3.0, 4.0]),
+                LinearCurve(20.0),
+                LinearCurve(1.5),
+            ),
+        ),
+    )
+    PSIP.set_operation_costs!(
+        expensive,
+        thermal_cost(
+            CostCurve(
+                TimeSeriesPiecewiseIncrementalCurve(
+                    series(
+                        expensive,
+                        "variable_cost",
+                        [
+                            PiecewiseStepData([0.0, 100.0, 200.0], [20.0, 25.0]),
+                            PiecewiseStepData([0.0, 100.0, 200.0], [16.0, 30.0]),
+                        ],
+                    ),
+                    nothing,
+                ),
+            ),
+        ),
+    )
+    storage_cost = PSIP.get_operation_costs(storage, u"NU")
+    set_charge_variable_cost!(
+        storage_cost,
+        CostCurve(
+            TimeSeriesLinearCurve(
+                series(storage, "charge_cost", LinearFunctionData.([1.0, 2.0])),
+            ),
+        ),
+    )
+    PSIP.set_operation_costs!(storage, storage_cost)
+
+    resolve(curve, technology) = [
+        get_function_data(IS.build_static_curve(curve, technology, DateTime(year))) for
+        year in (2030, 2035)
+    ]
+    function resolved_costs(p)
+        cheap_thermal = PSIP.get_technology(thermal_type, p, "cheap_thermal")
+        cheap_curve =
+            get_variable_operation_cost(PSIP.get_operation_costs(cheap_thermal, PSIP.MMBtu))
+        expensive_thermal = PSIP.get_technology(thermal_type, p, "expensive_thermal")
+        expensive_curve =
+            get_variable_operation_cost(PSIP.get_operation_costs(expensive_thermal, u"NU"))
+        battery = PSIP.get_technology(
+            StorageTechnology{EnergyReservoirStorage},
+            p,
+            "test_storage",
+        )
+        charge_curve = get_charge_variable_cost(PSIP.get_operation_costs(battery, u"NU"))
+        return (
+            resolve(get_value_curve(cheap_curve), cheap_thermal),
+            IS.get_time_series_values(
+                cheap_thermal,
+                get_fuel_cost_time_series(cheap_curve),
+            ),
+            IS.get_startup_fuel_offtake(cheap_curve),
+            get_vom_cost(cheap_curve),
+            resolve(get_value_curve(expensive_curve), expensive_thermal),
+            resolve(get_value_curve(charge_curve), battery),
+        )
+    end
+    before = resolved_costs(port)
+    mktempdir() do dir
+        for path in joinpath.(dir, ("costs", "costs.json", "costs.snp"))
+            PSIP.to_file(port, path; force=true)
+            @test resolved_costs(PSIP.from_file(path)) == before
+        end
+    end
+end
+
 # Tests the converters: a type that only holds defaults hides converter bugs, so the fixture
 # holds every document and attribute type with each value shape it can take.
 
@@ -346,11 +538,65 @@ function _build_wide_roundtrip_portfolio()
         ),
         duration_limits=(min=1.0, max=8.0),
         efficiency=(in=0.95, out=0.9),
+        storage_level_limits=(min=0.1, max=0.9),
         losses=0.01,
         lifetime=15,
         financial_data=financial_data,
     )
     PSIP.add_technology!(portfolio, storage_set)
+
+    # Pumped hydro with every field off its default, including per-topology capacity bounds.
+    hydro = HydroTechnology{PSY.HydroPumpTurbine}(;
+        name="rt_hydro_pumped",
+        region=region,
+        available=true,
+        power_systems_type="HydroPumpTurbine",
+        prime_mover_type=PrimeMovers.PS,
+        capital_costs=PSIP.HydroCapitalCost(
+            LinearCurve(900.0),
+            LinearCurve(25.0),
+            LinearCurve(100.0),
+            4.0,
+        ),
+        operation_costs=HydroGenerationCost(;
+            variable_operation_cost=CostCurve(LinearCurve(2.0)),
+            fixed=1.5,
+        ),
+        reservoir_costs=HydroReservoirCost(;
+            level_shortage_cost=100.0,
+            level_surplus_cost=10.0,
+            spillage_cost=5.0,
+        ),
+        unit_size=50.0,
+        unit_size_reservoir=200.0,
+        unit_size_pump=40.0,
+        capacity_limits=Dict{PSY.Topology, PSIP.MinMax}(zone_1 => (min=0.0, max=300.0)),
+        outage_factor=(planned=0.05, forced=0.02),
+        min_outflow_fraction=0.1,
+        ramp_limits=(up=2.0, down=3.0),
+        reservoir_duration_limits=(min=240.0, max=720.0),
+        reservoir_level_limits=(min=0.1, max=0.9),
+        initial_reservoir_level=0.5,
+        pump_capacity_ratio=0.8,
+        pump_efficiency=0.85,
+        lifetime=60,
+        financial_data=financial_data,
+    )
+    PSIP.add_technology!(portfolio, hydro)
+
+    PSIP.add_technology!(
+        portfolio,
+        HydroTechnology{PSY.HydroTurbine}(;
+            name="rt_hydro_turbine",
+            region=region,
+            power_systems_type="HydroTurbine",
+            capital_costs=PSIP.HydroCapitalCost(;
+                turbine_capital_cost=LinearCurve(1200.0),
+                interconnection_cost=3.0,
+            ),
+            financial_data=financial_data,
+        ),
+    )
 
     # Demand types with non-default curves from every value-curve family.
     PSIP.add_technology!(

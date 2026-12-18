@@ -4,8 +4,9 @@ CurrentModule = PowerSystemsInvestmentsPortfolios
 
 # Add a Supply Technology
 
-[`SupplyTechnology{T}`](@ref) represents a candidate generation technology — thermal,
-renewable, or hydro — that can be built in a capacity expansion model.
+[`SupplyTechnology{T}`](@ref) represents a candidate thermal or renewable generation
+technology that can be built in a capacity expansion model. Hydro is a
+[`HydroTechnology{T}`](@ref).
 
 ## Common PSY type mappings
 
@@ -13,7 +14,6 @@ renewable, or hydro — that can be built in a capacity expansion model.
 |:----------------------- |:------------------------------------------------- |
 | `PSY.ThermalStandard`   | Gas, coal, nuclear, or other dispatchable thermal |
 | `PSY.RenewableDispatch` | Wind, solar, or other variable renewables         |
-| `PSY.HydroDispatch`     | Conventional hydro dispatch                       |
 
 ## Minimal working example
 

@@ -22,6 +22,8 @@ power, discharge power, and energy capacity are sized independently.
 
 **Duration:** `duration_limits` (`MinMax` in minutes — ratio of energy to discharge capacity)
 
+**Level:** `storage_level_limits` (`MinMax`, fractions of the energy capacity)
+
 **Efficiency:** `efficiency` (`InOut` — charge and discharge efficiency), `losses`
 (self-discharge, fraction of stored energy per hour), `min_discharge_fraction`
 

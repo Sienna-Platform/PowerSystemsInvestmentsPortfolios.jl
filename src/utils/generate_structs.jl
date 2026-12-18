@@ -261,13 +261,19 @@ const OPENAPI_COST_TYPES = Set([
     "PSY.OperationalCost",
     "PSY.ThermalGenerationCost",
     "PSY.RenewableGenerationCost",
+    "PSY.HydroGenerationCost",
+    "PSY.HydroReservoirCost",
     "PSY.StorageCost",
     "PSY.LoadCost",
     "IS.ProductionVariableCostCurve",
 ])
 
-const OPENAPI_NESTED_TYPES =
-    Set(["TechnologyFinancialData", "CapitalCost", "StorageCapitalCost"])
+const OPENAPI_NESTED_TYPES = Set([
+    "TechnologyFinancialData",
+    "CapitalCost",
+    "StorageCapitalCost",
+    "HydroCapitalCost",
+])
 
 """
 Whether a `:cost`-kind field's declared PSY type carries its own OpenAPI `oneOf` wrapper —
