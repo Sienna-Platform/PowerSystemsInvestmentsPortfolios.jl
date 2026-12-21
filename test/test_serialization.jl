@@ -485,7 +485,7 @@ function _build_wide_roundtrip_portfolio()
             option="rt_coal_ccs",
             converted=Dict(2035 => 200.0),
             retrofitted=Dict(2035 => 170.0),
-            devices=Dict(2035 => ["coal_1", "coal_2"]),
+            devices=Dict(2035 => Dict("coal_1" => 120.0, "coal_2" => 80.0)),
         ),
         Retirement(;
             technology="rt_coal",

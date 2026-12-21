@@ -196,7 +196,6 @@ export get_fixed_cost_discharge
 export get_wacc
 
 export build_operational_system
-export oldest_first
 export restamp_time_series
 export restamp_time_series!
 

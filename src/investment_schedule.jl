@@ -79,15 +79,15 @@ Existing capacity of the `source` technology converted into the `option` technol
   - `converted::Dict{Int, Float64}`: year => MW of the source converted
   - `retrofitted::Dict{Int, Float64}`: year => MW of the option obtained (the converted
     capacity times the retrofit efficiency)
-  - `devices::Dict{Int, Vector{String}}`: year => names of the existing units converted, once
-    the decision is assigned to units
+  - `devices::Dict{Int, Dict{String, Float64}}`: year => existing unit name => MW of the
+    unit converted; adds up to `converted` in each year
 """
 Base.@kwdef struct Retrofit <: InvestmentDecision
     source::String
     option::String
     converted::Dict{Int, Float64} = Dict{Int, Float64}()
     retrofitted::Dict{Int, Float64} = Dict{Int, Float64}()
-    devices::Dict{Int, Vector{String}} = Dict{Int, Vector{String}}()
+    devices::Dict{Int, Dict{String, Float64}} = Dict{Int, Dict{String, Float64}}()
 end
 
 """
@@ -101,8 +101,9 @@ Existing capacity of a technology retired (see [`RetirementPotential`](@ref)).
   - `capacity::Dict{Int, Float64}`: year => MW retired
   - `planned::Dict{Int, Float64}`: year => the part of `capacity` retired at its planned
     retirement year rather than by the model
-  - `devices::Dict{Int, Vector{String}}`: year => names of the existing units retired, once
-    the decision is assigned to units
+  - `devices::Dict{Int, Vector{String}}`: year => names of the existing units retired whole
+    in that year: their planned retirement year, or the start of the investment period in
+    which the model retires them
 """
 Base.@kwdef struct Retirement <: InvestmentDecision
     technology::String

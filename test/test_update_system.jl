@@ -164,13 +164,18 @@ end
 function update_schedule()
     schedule = InvestmentScheduleResults()
     for decision in (
-        Retirement(; technology="coal", capacity=Dict(2030 => 600.0)),
-        CapacityBuild(; technology="coal", capacity=Dict("nodeA" => Dict(2035 => 130.0))),
+        Retirement(;
+            technology="coal",
+            capacity=Dict(2030 => 170.0),
+            devices=Dict(2030 => ["Park City"]),
+        ),
+        CapacityBuild(; technology="coal", capacity=Dict("nodeA" => Dict(2035 => 560.0))),
         Retrofit(;
             source="gas",
             option="coal_ccs",
             converted=Dict(2030 => 700.0),
             retrofitted=Dict(2030 => 630.0),
+            devices=Dict(2030 => Dict("Brighton" => 600.0, "Sundance" => 100.0)),
         ),
         CapacityBuild(;
             technology="new_gas",
@@ -246,25 +251,18 @@ update_capacity(sys, T, name) = PSIP._existing_capacity_mw(PSY.get_component(T, 
     @test PSY.get_available(PSY.get_component(PSY.ThermalStandard, base, "Park City"))
     @test isnothing(PSY.get_component(PSY.ThermalStandard, base, "new_gas_1"))
 
-    # Retirement, oldest first: Park City (1980) out, Solitude (1990) scaled from 520 to 90
-    park_city = PSY.get_component(PSY.ThermalStandard, sys, "Park City")
-    @test !PSY.get_available(park_city)
-    solitude = PSY.get_component(PSY.ThermalStandard, sys, "Solitude")
-    @test PSY.get_available(solitude)
-    @test update_capacity(sys, PSY.ThermalStandard, "Solitude") ≈ 90.0
-    # Every size-dependent field scales
-    @test PSY.get_rating(solitude, u"MW") ≈
-          PSY.get_rating(PSY.get_component(PSY.ThermalStandard, base, "Solitude"), u"MW") *
-          90 / 520
+    @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Park City"))
+    @test update_capacity(sys, PSY.ThermalStandard, "Solitude") ≈ 520.0
     @test update_capacity(sys, PSY.ThermalStandard, "Alta") ≈ 40.0
 
-    # Retrofit: Brighton (600) converted, Sundance half (200 to 100); options at their buses
+    # Retrofit: Brighton (600) converted, Sundance half (200 to 100); options on the bus of
+    # their region
     @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Brighton"))
     @test update_capacity(sys, PSY.ThermalStandard, "Sundance") ≈ 100.0
     @test update_capacity(sys, PSY.ThermalStandard, "coal_ccs_Brighton") ≈ 540.0
     @test update_capacity(sys, PSY.ThermalStandard, "coal_ccs_Sundance") ≈ 90.0
     @test PSY.get_bus(PSY.get_component(PSY.ThermalStandard, sys, "coal_ccs_Brighton")) ===
-          PSY.get_bus(PSY.get_component(PSY.ThermalStandard, sys, "Brighton"))
+          PSY.get_component(PSY.ACBus, sys, "nodeA")
 
     # New thermal: two units, with the technology's operating data
     for k in 1:2
@@ -318,10 +316,16 @@ update_capacity(sys, T, name) = PSIP._existing_capacity_mw(PSY.get_component(T, 
     @test IS.get_array(availability) == vcat(1.0:24.0, 49.0:72.0)
     @test !PSY.has_time_series(PSY.get_component(PSY.PowerLoad, sys, "Bus2"), Deterministic)
 
-    # Later years add later decisions: the coal build scales what is left (90 + 40) by 2
+    # Later years add later decisions: the coal build scales what is left (520 + 40) by 2
     sys_2035 = build_operational_system(port, schedule, 2035)
-    @test update_capacity(sys_2035, PSY.ThermalStandard, "Solitude") ≈ 180.0
+    @test update_capacity(sys_2035, PSY.ThermalStandard, "Solitude") ≈ 1040.0
     @test update_capacity(sys_2035, PSY.ThermalStandard, "Alta") ≈ 80.0
+    # Every size-dependent field scales
+    @test PSY.get_rating(
+        PSY.get_component(PSY.ThermalStandard, sys_2035, "Solitude"),
+        u"MW",
+    ) ≈ 2 *
+          PSY.get_rating(PSY.get_component(PSY.ThermalStandard, base, "Solitude"), u"MW")
 
     # Before any decision only the time series change
     sys_2025 = build_operational_system(port, schedule, 2025)
@@ -330,34 +334,93 @@ update_capacity(sys, T, name) = PSIP._existing_capacity_mw(PSY.get_component(T, 
     @test update_capacity(sys_2025, PSY.RenewableDispatch, "WindBusA") ≈ 120.0
 end
 
-@testset "Operational system: listed devices and retirement order" begin
+@testset "Operational system: retirements" begin
     port = update_portfolio()
     schedule = InvestmentScheduleResults()
-    # Alta is listed, so it goes first, then the oldest
+    # Alta has a planned retirement in 2033, within an investment period
     add_decision!(
         schedule,
         Retirement(;
             technology="coal",
-            capacity=Dict(2030 => 100.0),
-            devices=Dict(2030 => ["Alta"]),
+            capacity=Dict(2030 => 170.0, 2033 => 40.0),
+            planned=Dict(2033 => 40.0),
+            devices=Dict(2030 => ["Park City"], 2033 => ["Alta"]),
         ),
     )
-    sys = build_operational_system(port, schedule, 2030)
-    @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Alta"))
-    @test update_capacity(sys, PSY.ThermalStandard, "Park City") ≈ 110.0
+    # Sundance is half retrofitted, then retires
+    add_decision!(
+        schedule,
+        Retrofit(;
+            source="gas",
+            option="coal_ccs",
+            converted=Dict(2030 => 100.0),
+            retrofitted=Dict(2030 => 90.0),
+            devices=Dict(2030 => Dict("Sundance" => 100.0)),
+        ),
+    )
+    add_decision!(
+        schedule,
+        Retirement(;
+            technology="gas",
+            capacity=Dict(2035 => 100.0),
+            devices=Dict(2035 => ["Sundance"]),
+        ),
+    )
+    sys = build_operational_system(port, schedule, 2032)
+    @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Park City"))
+    @test PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Alta"))
     @test update_capacity(sys, PSY.ThermalStandard, "Solitude") ≈ 520.0
+    @test update_capacity(sys, PSY.ThermalStandard, "Sundance") ≈ 100.0
+    sys = build_operational_system(port, schedule, 2033)
+    @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Alta"))
+    sys = build_operational_system(port, schedule, 2035)
+    @test !PSY.get_available(PSY.get_component(PSY.ThermalStandard, sys, "Sundance"))
+    @test update_capacity(sys, PSY.ThermalStandard, "coal_ccs_Sundance") ≈ 90.0
 
-    # Another order: largest first
-    largest_first(_, _, devices) = sort(devices; by=d -> -PSIP._existing_capacity_mw(d))
+    # Retired capacity without units
     schedule = InvestmentScheduleResults()
     add_decision!(schedule, Retirement(; technology="coal", capacity=Dict(2030 => 100.0)))
-    sys = build_operational_system(port, schedule, 2030; retirement_order=largest_first)
-    @test update_capacity(sys, PSY.ThermalStandard, "Solitude") ≈ 420.0
-
-    # More than can retire
-    schedule = InvestmentScheduleResults()
-    add_decision!(schedule, Retirement(; technology="coal", capacity=Dict(2030 => 1000.0)))
     @test_throws ErrorException build_operational_system(port, schedule, 2030)
+    # A unit that is not in the base system
+    schedule = InvestmentScheduleResults()
+    add_decision!(
+        schedule,
+        Retirement(; technology="coal", devices=Dict(2030 => ["Snowbird"])),
+    )
+    @test_throws ErrorException build_operational_system(port, schedule, 2030)
+end
+
+@testset "Operational system: retrofits" begin
+    port = update_portfolio()
+    gas_retrofit(devices) = Retrofit(;
+        source="gas",
+        option="coal_ccs",
+        converted=Dict(y => sum(values(units)) for (y, units) in devices),
+        retrofitted=Dict(y => 0.9 * sum(values(units)) for (y, units) in devices),
+        devices=devices,
+    )
+    schedule = InvestmentScheduleResults()
+    add_decision!(
+        schedule,
+        gas_retrofit(
+            Dict(2030 => Dict("Brighton" => 50.0), 2035 => Dict("Brighton" => 50.0)),
+        ),
+    )
+    sys = build_operational_system(port, schedule, 2035)
+    @test update_capacity(sys, PSY.ThermalStandard, "Brighton") ≈ 500.0
+    @test update_capacity(sys, PSY.ThermalStandard, "Sundance") ≈ 200.0
+    @test update_capacity(sys, PSY.ThermalStandard, "coal_ccs_Brighton") ≈ 90.0
+
+    # More than the unit has, a unit that is not eligible, and MW without units
+    for decision in (
+        gas_retrofit(Dict(2030 => Dict("Sundance" => 300.0))),
+        gas_retrofit(Dict(2030 => Dict("Alta" => 10.0))),
+        Retrofit(; source="gas", option="coal_ccs", converted=Dict(2030 => 100.0)),
+    )
+        schedule = InvestmentScheduleResults()
+        add_decision!(schedule, decision)
+        @test_throws ErrorException build_operational_system(port, schedule, 2030)
+    end
 end
 
 @testset "Operational system: errors" begin
@@ -375,7 +438,7 @@ end
     @test_throws ErrorException build_operational_system(port, schedule, 2030)
     # An unknown technology
     schedule = InvestmentScheduleResults()
-    add_decision!(schedule, Retirement(; technology="nuclear", capacity=Dict(2030 => 1.0)))
+    add_decision!(schedule, Retirement(; technology="nuclear", devices=Dict(2030 => ["x"])))
     @test_throws ErrorException build_operational_system(port, schedule, 2030)
 end
 

@@ -11,7 +11,7 @@ const DEMAND_PROFILE_NAME = "demand"
 const CAPACITY_TOLERANCE = 1e-6
 
 """
-    build_operational_system(portfolio, schedule, year; retirement_order=oldest_first)
+    build_operational_system(portfolio, schedule, year)
 
 Return a copy of the portfolio's base system updated with the decisions of `schedule` up to
 and including `year`, for use in a production cost model. The portfolio and its base
@@ -21,16 +21,17 @@ A technology with [`ExistingDevices`](@ref) is represented by those devices in t
 system, so its decisions change them instead of adding devices:
 
   - builds scale its devices up, each keeping its share of the technology's capacity;
-  - retirements and retrofits take its units out (marked unavailable) in the order given by
-    `retirement_order` (units listed in a decision's `devices` go first), scaling the last
-    unit down when only part of it goes;
+  - retirements take the units listed in the decision's `devices` out (marked unavailable)
+    from the year they are listed in, as the investment model retires whole units;
+  - retrofits take the MW listed for each unit in the decision's `devices` out, scaling the
+    unit down, or marking it unavailable when none of it is left;
   - a demand's loads are scaled to its projected peak.
 
 Scaling multiplies every size-dependent field of a device (rating, active and reactive power
 limits, ramp limits, set points; the energy capacity of storage by its own factor).
 Technologies without existing devices get new devices: `units` devices per node (one for a
-continuous investment), a parallel line per unit of a discrete line, and a load for a new
-demand. New renewables and demands copy the chronological profile of their technology
+continuous investment), a parallel line per unit of a discrete line, a load for a new
+demand, and a device per unit converted for a retrofit option, on the bus of its region. New renewables and demands copy the chronological profile of their technology
 (`"$(SUPPLY_PROFILE_NAME)"` and `"$(DEMAND_PROFILE_NAME)"`, without features).
 
 Every `SingleTimeSeries` of the system is restamped to `year` (see
@@ -47,14 +48,11 @@ rating; use the `"sum_of_max"` parallel branch rating method to match the invest
   - `portfolio::Portfolio`: the portfolio the schedule was solved for
   - `schedule::InvestmentScheduleResults`: the investment decisions
   - `year::Int`: the target year
-  - `retirement_order`: a function `(portfolio, technology, devices)` returning `devices`
-    in the order they retire or are retrofitted (default [`oldest_first`](@ref))
 """
 function build_operational_system(
     portfolio::Portfolio,
     schedule::InvestmentScheduleResults,
-    year::Int;
-    retirement_order=oldest_first,
+    year::Int,
 )
     if get_aggregation(portfolio) != PSY.ACBus
         throw(
@@ -69,11 +67,12 @@ function build_operational_system(
     # Capacity added to technologies with existing devices, applied after the units that
     # leave so the remaining units are scaled
     added = Dict{String, Float64}()
-    for retirement in get_retirements(schedule)
-        _apply!(sys, portfolio, retirement, year, retirement_order)
-    end
+    # A unit can be partly retrofitted before it retires
     for retrofit in get_retrofits(schedule)
-        _apply!(sys, portfolio, retrofit, year, retirement_order, added)
+        _apply!(sys, portfolio, retrofit, year, added)
+    end
+    for retirement in get_retirements(schedule)
+        _apply!(sys, portfolio, retirement, year)
     end
     for build in get_builds(schedule)
         _apply!(sys, portfolio, build, year, added)
@@ -90,83 +89,75 @@ function build_operational_system(
     return sys
 end
 
-"""
-Order `devices` of `technology` oldest first, by the `build_year` of its
-[`RetirementPotential`](@ref). Devices without a build year go last, by name.
-"""
-function oldest_first(portfolio::Portfolio, technology::Technology, devices::Vector)
-    build_years = Dict{String, Int}()
-    for attribute in IS.get_supplemental_attributes(RetirementPotential, technology)
-        merge!(build_years, get_build_year(attribute))
-    end
-    return sort(
-        devices;
-        by=d -> (get(build_years, PSY.get_name(d), typemax(Int)), PSY.get_name(d)),
-    )
-end
-
 ##### Retirements and retrofits #####
 
 # Devices listed by a decision up to `year`
 _listed_devices(devices::Dict{Int, Vector{String}}, year::Int) =
     reduce(vcat, (names for (y, names) in devices if y <= year); init=String[])
 
-function _apply!(sys, portfolio, retirement::Retirement, year, retirement_order)
-    capacity = _cumulative(retirement.capacity, year)
-    capacity <= CAPACITY_TOLERANCE && return
+function _apply!(sys, portfolio, retirement::Retirement, year)
+    names = _listed_devices(retirement.devices, year)
+    if isempty(names)
+        capacity = _cumulative(retirement.capacity, year)
+        capacity <= CAPACITY_TOLERANCE && return
+        error(
+            "Retirement of $(retirement.technology) lists no units for the $capacity MW " *
+            "it retires by $year",
+        )
+    end
     technology = _technology(portfolio, retirement.technology)
-    candidates = _retirement_candidates(sys, technology)
-    _take_out!(
-        portfolio,
-        technology,
-        candidates,
-        _listed_devices(retirement.devices, year),
-        capacity,
-        retirement_order,
-    )
+    foreach(d -> PSY.set_available!(d, false), _devices(sys, technology, names))
     return
 end
 
-# Units that can retire: the eligible units of its RetirementPotential, or else all its
-# existing devices
-function _retirement_candidates(sys, technology)
-    attributes = IS.get_supplemental_attributes(RetirementPotential, technology)
-    isempty(attributes) && return _existing_devices(sys, technology)
-    names = unique(reduce(vcat, get_eligible_generators.(attributes)))
-    return _devices(sys, technology, names)
-end
-
-function _apply!(sys, portfolio, retrofit::Retrofit, year, retirement_order, added)
-    converted = _cumulative(retrofit.converted, year)
-    converted <= CAPACITY_TOLERANCE && return
+function _apply!(sys, portfolio, retrofit::Retrofit, year, added)
+    converted = mergewith(
+        +,
+        Dict{String, Float64}(),
+        (units for (y, units) in retrofit.devices if y <= year)...,
+    )
+    total = _cumulative(retrofit.converted, year)
+    if isempty(converted)
+        total <= CAPACITY_TOLERANCE && return
+        error(
+            "Retrofit of $(retrofit.source) into $(retrofit.option) lists no units for the " *
+            "$total MW it converts by $year",
+        )
+    end
     source = _technology(portfolio, retrofit.source)
     option = _technology(portfolio, retrofit.option)
-    attribute = _retrofit_attribute(portfolio, source, option)
-    candidates = _devices(sys, source, get_eligible_generators(attribute))
-    taken = _take_out!(
-        portfolio,
-        source,
-        candidates,
-        _listed_devices(retrofit.devices, year),
-        converted,
-        retirement_order,
+    not_eligible = setdiff(
+        keys(converted),
+        get_eligible_generators(_retrofit_attribute(portfolio, source, option)),
     )
+    isempty(not_eligible) || error(
+        "$(join(not_eligible, ", ")) of $(get_name(source)) are not eligible for retrofit " *
+        "into $(get_name(option))",
+    )
+    for (unit, mw) in converted
+        device = only(_devices(sys, source, [unit]))
+        capacity = PSY.get_available(device) ? _existing_capacity_mw(device) : 0.0
+        mw <= capacity + CAPACITY_TOLERANCE || error(
+            "Retrofit of $(retrofit.source) into $(retrofit.option) converts $mw MW of " *
+            "$unit, which has $capacity MW",
+        )
+        if capacity - mw <= CAPACITY_TOLERANCE
+            PSY.set_available!(device, false)
+        else
+            _scale_device!(device, (capacity - mw) / capacity)
+        end
+    end
     # MW of the option per MW of the source converted
-    ratio = _cumulative(retrofit.retrofitted, year) / converted
+    ratio = _cumulative(retrofit.retrofitted, year) / total
     if is_new(option)
-        for (device, capacity) in taken
-            _new_device!(
-                sys,
-                option,
-                "$(get_name(option))_$(PSY.get_name(device))",
-                PSY.get_bus(device),
-                capacity * ratio,
-                year,
-            )
+        # The investment model has the option in its one region, whatever the units' nodes
+        bus = _bus(sys, get_name(only(get_region(option))))
+        for (unit, mw) in converted
+            _new_device!(sys, option, "$(get_name(option))_$(unit)", bus, mw * ratio, year)
         end
     else
         added[get_name(option)] =
-            get(added, get_name(option), 0.0) + ratio * sum(last, taken; init=0.0)
+            get(added, get_name(option), 0.0) + ratio * sum(values(converted))
     end
     return
 end
@@ -181,37 +172,6 @@ function _retrofit_attribute(portfolio, source, option)
         "RetrofitPotential shared by both; found $(length(attributes))",
     )
     return only(attributes)
-end
-
-# Take `capacity` MW of `candidates` out: listed devices first, then in `retirement_order`.
-# Whole units are marked unavailable and the last one is scaled down. Returns the devices
-# and the MW taken from each.
-function _take_out!(portfolio, technology, candidates, listed, capacity, retirement_order)
-    available = filter(PSY.get_available, candidates)
-    first_out = filter(d -> PSY.get_name(d) in listed, available)
-    rest = filter(d -> !(PSY.get_name(d) in listed), available)
-    ordered = vcat(first_out, retirement_order(portfolio, technology, rest))
-    taken = Tuple{Any, Float64}[]
-    remaining = capacity
-    for device in ordered
-        remaining <= CAPACITY_TOLERANCE && break
-        unit_capacity = _existing_capacity_mw(device)
-        amount = min(unit_capacity, remaining)
-        if unit_capacity - amount <= CAPACITY_TOLERANCE
-            PSY.set_available!(device, false)
-        else
-            _scale_device!(device, (unit_capacity - amount) / unit_capacity)
-        end
-        push!(taken, (device, amount))
-        remaining -= amount
-    end
-    if remaining > CAPACITY_TOLERANCE
-        error(
-            "$(get_name(technology)) has $(capacity - remaining) MW of units that can " *
-            "retire or be retrofitted, less than the $capacity MW the schedule takes out",
-        )
-    end
-    return taken
 end
 
 ##### Builds #####
