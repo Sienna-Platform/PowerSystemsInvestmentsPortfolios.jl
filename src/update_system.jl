@@ -375,8 +375,8 @@ function _new_device!(
     capacity,
     year,
 )
-    # Ramp limits are a fraction of capacity per hour; PowerSystems takes MW/min
-    ramp_limits = get_ramp_limits(technology, u"MW/hr")
+    # Ramp limits are a fraction of capacity per minute; PowerSystems takes MW/min
+    ramp_limits = get_ramp_limits(technology, u"minute^-1")
     fuels = get_fuel(technology)
     length(fuels) > 1 &&
         @warn "$(get_name(technology)) has several fuels; device $name uses $(first(fuels))"
@@ -394,10 +394,7 @@ function _new_device!(
             max=capacity,
         ),
         reactive_power_limits=nothing,
-        ramp_limits=(
-            up=ramp_limits.up * capacity / 60.0,
-            down=ramp_limits.down * capacity / 60.0,
-        ),
+        ramp_limits=(up=ramp_limits.up * capacity, down=ramp_limits.down * capacity),
         operation_cost=get_operation_costs(technology, u"NU"),
         base_power=capacity,
         time_limits=get_time_limits(technology, u"hr"),

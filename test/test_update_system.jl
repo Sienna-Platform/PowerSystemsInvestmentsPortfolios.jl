@@ -5,6 +5,9 @@ update_financials() = TechnologyFinancialData(;
     debt_rate=0.05,
     return_on_equity=0.1,
     tax_rate=0.2,
+    discount_rate=0.07,
+    inflation_rate=0.025,
+    interest_rate=0.05,
 )
 
 update_thermal(name, node; kwargs...) = SupplyTechnology{PSY.ThermalStandard}(;
@@ -29,7 +32,7 @@ update_profile(name, start, values) = SingleTimeSeries(;
 # A nodal portfolio on the 5-bus system with one technology per kind of update
 function update_portfolio()
     sys = build_system(PSITestSystems, "c_sys5_re"; skip_serialization=true)
-    port = Portfolio(PSY.ACBus, sys, 2024, 0.07, 0.025, 0.05)
+    port = Portfolio(PSY.ACBus, sys)
     node(name) = PSY.get_component(PSY.ACBus, sys, name)
     attach!(technology, attribute) =
         PSIP.add_supplemental_attribute!(port, technology, attribute)
@@ -135,6 +138,7 @@ function update_portfolio()
         name="load2",
         power_systems_type="PowerLoad",
         region=PSY.Topology[node("nodeB")],
+        financial_data=update_financials(),
     )
     add_technology!(port, load2)
     attach!(load2, ExistingDevices(; existing_devices=["Bus2"]))
@@ -142,6 +146,7 @@ function update_portfolio()
         name="data_center",
         power_systems_type="PowerLoad",
         region=PSY.Topology[node("nodeC")],
+        financial_data=update_financials(),
         peak_demand_mw=50.0,
         construction_year=2030,
     )

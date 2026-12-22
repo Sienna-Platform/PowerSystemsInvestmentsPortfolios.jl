@@ -114,6 +114,26 @@ function Portfolio(base_system::PSY.System; kwargs...)
 end
 
 """
+Construct an empty `Portfolio` specifying aggregation and base_system, e.g.
+`Portfolio(PSY.ACBus, sys)` for a nodal portfolio.
+"""
+function Portfolio(
+    aggregation::Type{<:Union{PSY.ACBus, PSY.AggregationTopology}},
+    base_system::PSY.System;
+    kwargs...,
+)
+    data = PSY._create_system_data_from_kwargs(; kwargs...)
+    return Portfolio(
+        aggregation,
+        data,
+        base_system,
+        nothing,
+        IS.InfrastructureSystemsInternal();
+        kwargs...,
+    )
+end
+
+"""
 Construct an empty `Portfolio` specifying aggregation and data. Useful for building a Portfolio from scratch and used in the database parser.
 """
 function Portfolio(data, aggregation; kwargs...)
